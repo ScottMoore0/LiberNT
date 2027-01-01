@@ -21,3 +21,9 @@ host_c_test(NAME lntvmm.linux_boot SOURCE t_lntvm_linux_boot.c
 
 host_c_test(NAME lntvmm.wx_guard SOURCE t_lntvmm_wx_guard.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include ${LIBERNT_HOST_SOURCE_ROOT}/drivers/virt/lntvmm)
+
+host_c_test(NAME lntvmm.runloop SOURCE t_lntvmm_runloop.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include ${LIBERNT_HOST_SOURCE_ROOT}/drivers/virt/lntvmm)
+
+host_c_test(NAME lntvmm.9p_loop SOURCE t_lntvm_9p_loop.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/lntvm)
