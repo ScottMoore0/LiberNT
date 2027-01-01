@@ -1,0 +1,12 @@
+/*
+ * PROJECT:     LiberNT Realtek RTL8852BU/RTL8832BU Native 802.11 USB Miniport
+ * LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
+ * PURPOSE:     RTL8852BU/RTL8832BU USB Wi-Fi 6 version resource
+ * COPYRIGHT:   Copyright 2026 LiberNT
+ */
+
+#define REACTOS_VERSION_DLL
+#define REACTOS_STR_FILE_DESCRIPTION  "LiberNT Realtek RTL8852BU/8832BU WiFi 6 USB Driver"
+#define REACTOS_STR_INTERNAL_NAME     "rtw8852bu"
+#define REACTOS_STR_ORIGINAL_FILENAME "rtw8852bu.sys"
+#include <libernt/version.rc>
