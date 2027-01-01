@@ -10,3 +10,6 @@ host_c_test(NAME ntdll_cfg_asan SOURCE t_cfg.c COMPONENT ntdll ARCH arm64 OPTION
     -fno-omit-frame-pointer LIBS -fsanitize=address,undefined pthread TIMEOUT 20)
 host_c_test(NAME ntdll_cfg_tsan SOURCE t_cfg.c COMPONENT ntdll ARCH arm64 OPTIONS -O1 -fsanitize=thread
     LIBS -fsanitize=thread pthread TIMEOUT 20)
+
+host_c_test(NAME ntdll.win11_exports SOURCE t_win11_exports.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/ntdll/rtl)

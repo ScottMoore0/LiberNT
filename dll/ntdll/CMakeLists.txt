@@ -77,6 +77,7 @@ list(APPEND SOURCE
     rtl/reflect.c
     rtl/secmem.c
     rtl/sku.c
+    rtl/win11_state.c
     rtl/telemetry.c
     rtl/transaction.c
     rtl/userpfn.c

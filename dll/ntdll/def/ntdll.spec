@@ -2202,3 +2202,7 @@
 @ stdcall RtlCrc32(ptr long long)
 @ stdcall RtlCrc64(ptr long int64)
 @ stdcall -version=0xa00+ RtlAreLongPathsEnabled()
+@ stdcall NtQueryAuxiliaryCounterFrequency(ptr)
+@ stdcall RtlGetPersistedStateLocation(wstr wstr wstr long ptr long ptr)
+@ stdcall RtlGetSuiteMask()
+@ stdcall ZwQueryAuxiliaryCounterFrequency(ptr) NtQueryAuxiliaryCounterFrequency
