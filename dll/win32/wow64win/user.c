@@ -32,6 +32,33 @@
 #ifdef __LIBERNT__
 #include "reactos_user.h"
 #endif
+
+#ifdef __LIBERNT__
+W32KAPI BOOL WINAPI NtUserBitBltSysBmp( HDC hdc, INT x, INT y, INT cx, INT cy, INT xsrc, INT ysrc, DWORD rop );
+W32KAPI BOOL WINAPI NtUserCheckImeHotKey( UINT vkey, LPARAM lparam );
+W32KAPI NTSTATUS WINAPI NtUserConsoleControl( DWORD cmd, void *info, ULONG size );
+W32KAPI BOOL WINAPI NtUserDdeGetQualityOfService( HWND client, HWND server, SECURITY_QUALITY_OF_SERVICE *qos );
+W32KAPI BOOL WINAPI NtUserDdeSetQualityOfService( HWND client, const SECURITY_QUALITY_OF_SERVICE *qos, SECURITY_QUALITY_OF_SERVICE *prev );
+W32KAPI DWORD WINAPI NtUserEvent( HANDLE event );
+W32KAPI BOOL WINAPI NtUserFillWindow( HWND parent, HWND hwnd, HDC hdc, HBRUSH hbrush );
+W32KAPI BOOL WINAPI NtUserImpersonateDdeClientWindow( HWND client, HWND server );
+W32KAPI BOOL WINAPI NtUserLockWindowStation( HWINSTA hwinsta );
+W32KAPI BOOL WINAPI NtUserMNDragLeave( void );
+W32KAPI BOOL WINAPI NtUserMNDragOver( POINT *pt, void *out );
+W32KAPI BOOL WINAPI NtUserRegisterTasklist( HWND hwnd );
+W32KAPI BOOL WINAPI NtUserRemoteRedrawRectangle( WORD left, WORD top, WORD right, WORD bottom );
+W32KAPI BOOL WINAPI NtUserRemoteRedrawScreen( void );
+W32KAPI BOOL WINAPI NtUserRemoteStopScreenUpdates( void );
+W32KAPI BOOL WINAPI NtUserSetConsoleReserveKeys( HWND hwnd, DWORD keys );
+W32KAPI BOOL WINAPI NtUserSetCursorContents( HCURSOR hcursor, ICONINFO *info );
+W32KAPI BOOL WINAPI NtUserSetLogonNotifyWindow( HWND hwnd );
+W32KAPI BOOL WINAPI NtUserSetMenuFlagRtoL( HWND hwnd );
+W32KAPI BOOL WINAPI NtUserSoundSentry( void );
+W32KAPI NTSTATUS WINAPI NtUserTestForInteractiveUser( const LUID *luid );
+W32KAPI BOOL WINAPI NtUserUnlockWindowStation( HWINSTA hwinsta );
+W32KAPI DWORD WINAPI NtUserWaitForMsgAndEvent( HANDLE event );
+W32KAPI BOOL WINAPI NtUserYieldTask( void );
+#endif
 #ifndef __LIBERNT__
 #include "wine/debug.h"
 
@@ -6532,5 +6559,196 @@ NTSTATUS WINAPI wow64_NtUserLoadKeyboardLayoutEx( UINT *args )
 
     return HandleToUlong( NtUserLoadKeyboardLayoutEx( file, offset, tables, old, unicode_str_32to64( &klid, klid32 ),
                                                       hkl, flags ));
+}
+#endif
+
+#ifdef __LIBERNT__
+NTSTATUS WINAPI wow64_NtUserBitBltSysBmp( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    INT x = get_ulong( &args );
+    INT y = get_ulong( &args );
+    INT cx = get_ulong( &args );
+    INT cy = get_ulong( &args );
+    INT xsrc = get_ulong( &args );
+    INT ysrc = get_ulong( &args );
+    DWORD rop = get_ulong( &args );
+
+    return NtUserBitBltSysBmp( hdc, x, y, cx, cy, xsrc, ysrc, rop );
+}
+
+NTSTATUS WINAPI wow64_NtUserCheckImeHotKey( UINT *args )
+{
+    UINT vkey = get_ulong( &args );
+    LPARAM lparam = (LONG)get_ulong( &args );
+
+    return NtUserCheckImeHotKey( vkey, lparam );
+}
+
+NTSTATUS WINAPI wow64_NtUserConsoleControl( UINT *args )
+{
+    DWORD cmd = get_ulong( &args );
+    void *info = get_ptr( &args );
+    ULONG size = get_ulong( &args );
+
+    return NtUserConsoleControl( cmd, info, size );
+}
+
+NTSTATUS WINAPI wow64_NtUserDdeGetQualityOfService( UINT *args )
+{
+    HWND client = get_handle( &args );
+    HWND server = get_handle( &args );
+    SECURITY_QUALITY_OF_SERVICE *qos = get_ptr( &args );
+
+    return NtUserDdeGetQualityOfService( client, server, qos );
+}
+
+NTSTATUS WINAPI wow64_NtUserDdeSetQualityOfService( UINT *args )
+{
+    HWND client = get_handle( &args );
+    const SECURITY_QUALITY_OF_SERVICE *qos = get_ptr( &args );
+    SECURITY_QUALITY_OF_SERVICE *prev = get_ptr( &args );
+
+    return NtUserDdeSetQualityOfService( client, qos, prev );
+}
+
+NTSTATUS WINAPI wow64_NtUserEvent( UINT *args )
+{
+    HANDLE event = get_handle( &args );
+
+    return NtUserEvent( event );
+}
+
+NTSTATUS WINAPI wow64_NtUserFillWindow( UINT *args )
+{
+    HWND parent = get_handle( &args );
+    HWND hwnd = get_handle( &args );
+    HDC hdc = get_handle( &args );
+    HBRUSH hbrush = get_handle( &args );
+
+    return NtUserFillWindow( parent, hwnd, hdc, hbrush );
+}
+
+NTSTATUS WINAPI wow64_NtUserImpersonateDdeClientWindow( UINT *args )
+{
+    HWND client = get_handle( &args );
+    HWND server = get_handle( &args );
+
+    return NtUserImpersonateDdeClientWindow( client, server );
+}
+
+NTSTATUS WINAPI wow64_NtUserLockWindowStation( UINT *args )
+{
+    HWINSTA hwinsta = get_handle( &args );
+
+    return NtUserLockWindowStation( hwinsta );
+}
+
+NTSTATUS WINAPI wow64_NtUserMNDragLeave( UINT *args )
+{
+    return NtUserMNDragLeave();
+}
+
+NTSTATUS WINAPI wow64_NtUserMNDragOver( UINT *args )
+{
+    POINT *pt = get_ptr( &args );
+    void *out = get_ptr( &args );
+
+    return NtUserMNDragOver( pt, out );
+}
+
+NTSTATUS WINAPI wow64_NtUserRegisterTasklist( UINT *args )
+{
+    HWND hwnd = get_handle( &args );
+
+    return NtUserRegisterTasklist( hwnd );
+}
+
+NTSTATUS WINAPI wow64_NtUserRemoteRedrawRectangle( UINT *args )
+{
+    WORD left = (WORD)get_ulong( &args );
+    WORD top = (WORD)get_ulong( &args );
+    WORD right = (WORD)get_ulong( &args );
+    WORD bottom = (WORD)get_ulong( &args );
+
+    return NtUserRemoteRedrawRectangle( left, top, right, bottom );
+}
+
+NTSTATUS WINAPI wow64_NtUserRemoteRedrawScreen( UINT *args )
+{
+    return NtUserRemoteRedrawScreen();
+}
+
+NTSTATUS WINAPI wow64_NtUserRemoteStopScreenUpdates( UINT *args )
+{
+    return NtUserRemoteStopScreenUpdates();
+}
+
+NTSTATUS WINAPI wow64_NtUserSetConsoleReserveKeys( UINT *args )
+{
+    HWND hwnd = get_handle( &args );
+    DWORD keys = get_ulong( &args );
+
+    return NtUserSetConsoleReserveKeys( hwnd, keys );
+}
+
+NTSTATUS WINAPI wow64_NtUserSetCursorContents( UINT *args )
+{
+    HCURSOR hcursor = get_handle( &args );
+    const struct { BOOL fIcon; DWORD xHotspot; DWORD yHotspot; ULONG hbmMask; ULONG hbmColor; } *info32 = get_ptr( &args );
+    ICONINFO info;
+
+    if (!info32) return NtUserSetCursorContents( hcursor, NULL );
+    info.fIcon = info32->fIcon;
+    info.xHotspot = info32->xHotspot;
+    info.yHotspot = info32->yHotspot;
+    info.hbmMask = LongToHandle( info32->hbmMask );
+    info.hbmColor = LongToHandle( info32->hbmColor );
+    return NtUserSetCursorContents( hcursor, &info );
+}
+
+NTSTATUS WINAPI wow64_NtUserSetLogonNotifyWindow( UINT *args )
+{
+    HWND hwnd = get_handle( &args );
+
+    return NtUserSetLogonNotifyWindow( hwnd );
+}
+
+NTSTATUS WINAPI wow64_NtUserSetMenuFlagRtoL( UINT *args )
+{
+    HWND hwnd = get_handle( &args );
+
+    return NtUserSetMenuFlagRtoL( hwnd );
+}
+
+NTSTATUS WINAPI wow64_NtUserSoundSentry( UINT *args )
+{
+    return NtUserSoundSentry();
+}
+
+NTSTATUS WINAPI wow64_NtUserTestForInteractiveUser( UINT *args )
+{
+    const LUID *luid = get_ptr( &args );
+
+    return NtUserTestForInteractiveUser( luid );
+}
+
+NTSTATUS WINAPI wow64_NtUserUnlockWindowStation( UINT *args )
+{
+    HWINSTA hwinsta = get_handle( &args );
+
+    return NtUserUnlockWindowStation( hwinsta );
+}
+
+NTSTATUS WINAPI wow64_NtUserWaitForMsgAndEvent( UINT *args )
+{
+    HANDLE event = get_handle( &args );
+
+    return NtUserWaitForMsgAndEvent( event );
+}
+
+NTSTATUS WINAPI wow64_NtUserYieldTask( UINT *args )
+{
+    return NtUserYieldTask();
 }
 #endif
