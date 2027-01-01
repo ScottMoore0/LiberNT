@@ -18,3 +18,6 @@ host_c_test(NAME lntvmm.vmexit_emu SOURCE t_lntvmm_vmexit.c
 
 host_c_test(NAME lntvmm.linux_boot SOURCE t_lntvm_linux_boot.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/lntvm)
+
+host_c_test(NAME lntvmm.wx_guard SOURCE t_lntvmm_wx_guard.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include ${LIBERNT_HOST_SOURCE_ROOT}/drivers/virt/lntvmm)
