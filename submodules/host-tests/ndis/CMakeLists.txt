@@ -34,6 +34,8 @@ host_c_test(NAME ndis.wdi_connection_settings SOURCE t_wdi_connection_settings.c
 host_c_test(NAME ndis.ndis6_oid_queue SOURCE t_ndis6_oid_queue.c COMPONENT ndis)
 host_c_test(NAME ndis.e1000_rx_return SOURCE t_e1000_rx_return.c COMPONENT e1000e)
 host_c_test(NAME ndis.e1000_wake SOURCE t_e1000_wake.c COMPONENT e1000e)
+host_c_test(NAME ndis.rtw8852bu_usb SOURCE t_rtw8852bu_usb.c DEFINES NDIS620_MINIPORT NDIS_MINIPORT_DRIVER INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/dd/rtw8852bu)
+host_c_test(NAME ndis.r8125_hw SOURCE t_r8125_hw.c DEFINES NDIS620_MINIPORT NDIS_MINIPORT_DRIVER INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/dd/r8125)
 host_c_test(NAME ndis.dc21x4_power SOURCE t_dc21x4_power.c COMPONENT dc21x4)
 host_c_test(NAME ndis.basicnet_power SOURCE t_dc21x4_power.c DEFINES TEST_BASICNET_POWER NDIS620_MINIPORT NDIS_MINIPORT_DRIVER
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/dd/basicnet)
@@ -41,11 +43,16 @@ host_c_test(NAME ndis.netkvm_power SOURCE t_dc21x4_power.c DEFINES TEST_NETKVM_P
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/dd/netkvm/Common ${LIBERNT_HOST_SOURCE_ROOT}/sdk/lib/drivers/virtio)
 enable_language(CXX)
 host_c_test(NAME ndis.netcx_address_type SOURCE t_netcx_address_type.cpp COMPONENT netadaptercx DEFINES __nullptr=nullptr)
+host_c_test(NAME ndis.netcx_rsclib SOURCE t_netcx_rsclib.cpp COMPONENT netadaptercx DEFINES __nullptr=nullptr)
 host_c_test(NAME ndis.netcx_dma_transfer SOURCE t_netcx_dma_transfer.cpp COMPONENT netadaptercx DEFINES __nullptr=nullptr)
 host_c_test(NAME ndis.wificx_task_completion SOURCE t_wificx_task_completion.cpp COMPONENT wificx DEFINES __nullptr=nullptr)
+host_c_test(NAME ndis.wificx_offloads_wake_direct SOURCE t_wificx_offloads_wake_direct.cpp COMPONENT wificx DEFINES __nullptr=nullptr)
 
 host_c_test(NAME ndis.terminal_return_chain SOURCE t_terminal_return.c COMPONENT ndis)
 host_c_test(NAME ndis.receive_chain SOURCE t_receive_chain.c COMPONENT ndis OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
     LIBS -fsanitize=address,undefined)
 host_c_test(NAME ndis.uptime SOURCE t_ndis6_uptime.c COMPONENT ndis)
 host_c_test(NAME ndis.driver_parameters SOURCE t_ndis_parameters.c COMPONENT ndis)
+
+host_c_test(NAME ndis.igc_hw SOURCE t_igc_hw.c)
+host_c_test(NAME ndis.iwlwifi_core SOURCE t_iwlwifi_core.c)
