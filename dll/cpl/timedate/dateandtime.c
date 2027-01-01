@@ -350,7 +350,8 @@ DateTimePageProc(HWND hwndDlg,
                             SendDlgItemMessageW(hwndDlg, IDC_CLOCKWND, CLM_STOPCLOCK,
                                                 0, 0);
 
-                            // TODO: Set the clock to the input time.
+                            SendDlgItemMessageW(hwndDlg, IDC_CLOCKWND, CLM_SETTIME, 0,
+                                                (LPARAM)&((LPNMDATETIMECHANGE)lParam)->st);
 
                             /* Enable the 'Apply' button */
                             PropSheet_Changed(GetParent(hwndDlg), hwndDlg);
