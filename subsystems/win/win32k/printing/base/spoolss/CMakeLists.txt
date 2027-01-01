@@ -20,6 +20,7 @@ list(APPEND SOURCE
     tools.c)
 
 list(APPEND PCH_SKIP_SOURCE
+    ipp_codec.c
     ${CMAKE_CURRENT_BINARY_DIR}/spoolss_stubs.c)
 
 add_library(spoolss MODULE
