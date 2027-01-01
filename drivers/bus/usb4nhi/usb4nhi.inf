@@ -1,0 +1,32 @@
+; LiberNT USB4 / Thunderbolt Host Router (NHI) Driver
+[Version]
+Signature="$Windows NT$"
+Class=USB
+ClassGUID={36FC9E60-C465-11CF-8056-444553540000}
+Provider=%LiberNT%
+DriverVer=01/01/2027,1.0.0.0
+
+[Manufacturer]
+%StdMfg%=StdMfg,NTamd64,NTarm64
+
+[StdMfg.NTamd64]
+%Usb4.DeviceDesc%=Usb4_Install,PCI\CC_0C0340
+
+[StdMfg.NTarm64]
+%Usb4.DeviceDesc%=Usb4_Install,PCI\CC_0C0340
+
+[Usb4_Install.Services]
+AddService=usb4nhi,2,Usb4_Service
+
+[Usb4_Service]
+DisplayName=%Usb4.ServiceDesc%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\usb4nhi.sys
+
+[Strings]
+LiberNT="LiberNT Project"
+StdMfg="(Standard USB4 Host Controllers)"
+Usb4.DeviceDesc="USB4 Native Host Interface (NHI)"
+Usb4.ServiceDesc="LiberNT USB4 NHI Driver"

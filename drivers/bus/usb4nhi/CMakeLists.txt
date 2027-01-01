@@ -1,0 +1,5 @@
+add_library(usb4nhi MODULE usb4nhi.c nhi_core.c usb4nhi.rc)
+set_module_type(usb4nhi kernelmodedriver)
+add_importlibs(usb4nhi ntoskrnl hal)
+add_cd_file(TARGET usb4nhi DESTINATION libernt/system32/drivers FOR all)
+add_driver_inf(usb4nhi usb4nhi.inf)
