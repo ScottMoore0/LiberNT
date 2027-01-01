@@ -14,6 +14,7 @@ add_library(viogpu3d MODULE
     platform_viogpu3d.c
     viogpu3d_cmd.c
     virtio_pci.c
+    virgl_escape.c
     viogpu3d.rc
     ${CMAKE_CURRENT_BINARY_DIR}/viogpu3d.def)
 
