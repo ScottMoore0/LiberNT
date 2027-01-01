@@ -1,0 +1,71 @@
+[Version]
+Signature   = "$Windows NT$"
+Class       = Net
+ClassGUID   = {4d36e972-e325-11ce-bfc1-08002be10318}
+Provider    = %LiberNT%
+DriverVer   = 01/01/2027,1.0.0.0
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[Manufacturer]
+%RealtekMfg% = Models,NTx86,NTamd64,NTarm64
+
+[Models.NTamd64]
+%RTL8832BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_B832
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_B852
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_B85B
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_A85B
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_0852
+
+[Models.NTx86]
+%RTL8832BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_B832
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_B852
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_B85B
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_A85B
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_0852
+
+[Models.NTarm64]
+%RTL8832BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_B832
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_B852
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_B85B
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_A85B
+%RTL8852BU.DeviceDesc% = rtwu.ndi, USB\VID_0BDA&PID_0852
+
+[rtwu.ndi.NT]
+Characteristics = 0x84
+*IfType         = 71
+*MediaType      = 16
+*PhysicalMediaType = 9
+BusType         = 15
+AddReg          = rtwu.reg
+CopyFiles       = rtwu.CopyFiles
+
+[rtwu.reg]
+HKR, ,                *IfType,            0x00010001, 71
+HKR, ,                *MediaType,         0x00010001, 16
+HKR, ,                *PhysicalMediaType, 0x00010001, 9
+HKR, Ndi,             Service,            0, "rtw8852bu"
+HKR, Ndi\Interfaces,  UpperRange,         0, "ndis5"
+HKR, Ndi\Interfaces,  LowerRange,         0, "nativewifi"
+
+[rtwu.CopyFiles]
+rtw8852bu.sys
+
+[rtwu.ndi.NT.Services]
+AddService = rtw8852bu, 2, rtwu.Service
+
+[rtwu.Service]
+DisplayName    = %RTWU.ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %12%\rtw8852bu.sys
+LoadOrderGroup = NDIS
+
+[Strings]
+LiberNT              = "LiberNT"
+RealtekMfg           = "Realtek"
+RTL8832BU.DeviceDesc = "Realtek 8832BU Wireless LAN WiFi 6 USB NIC"
+RTL8852BU.DeviceDesc = "Realtek 8852BU Wireless LAN WiFi 6 USB NIC"
+RTWU.ServiceDesc     = "LiberNT Realtek RTL8852BU/8832BU WiFi 6 USB Driver"
