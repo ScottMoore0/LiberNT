@@ -27,3 +27,4 @@
 @ stdcall NetrLogonSamLogoff(wstr wstr ptr ptr long ptr)
 @ stdcall NetrLogonSamLogon(wstr wstr ptr ptr long ptr long ptr ptr)
 @ stdcall NlNetlogonMain(long ptr)
+@ stdcall NlLiveAdProbeA(str str str ptr ptr ptr)

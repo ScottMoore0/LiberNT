@@ -93,3 +93,143 @@ int AdWireExchangeKdcTcp(AD_JOIN_SESSION *Session, const AD_WIRE_TRANSPORT *Tran
     Session->Stage = AD_JOIN_KRB5_AUTHENTICATED;
     return 1;
 }
+
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include "krb5_codec.h"
+
+static int AdWinsockUdpExchange(const char *Host, uint16_t Port,
+                                const uint8_t *Tx, size_t TxLen,
+                                uint8_t *Rx, size_t RxCap, size_t *RxLenOut,
+                                void *Context)
+{
+    SOCKET s;
+    struct sockaddr_in a;
+    DWORD to = 4000;
+    int n;
+
+    (void)Context;
+    s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s == INVALID_SOCKET)
+        return 0;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&to, sizeof(to));
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char *)&to, sizeof(to));
+    memset(&a, 0, sizeof(a));
+    a.sin_family = AF_INET;
+    a.sin_port = htons(Port);
+    a.sin_addr.s_addr = inet_addr(Host);
+    if (sendto(s, (const char *)Tx, (int)TxLen, 0, (struct sockaddr *)&a, sizeof(a)) != (int)TxLen)
+    {
+        closesocket(s);
+        return 0;
+    }
+    n = recvfrom(s, (char *)Rx, (int)RxCap, 0, NULL, NULL);
+    closesocket(s);
+    if (n <= 0)
+        return 0;
+    *RxLenOut = (size_t)n;
+    return 1;
+}
+
+static int AdWinsockTcpExchange(const char *Host, uint16_t Port,
+                                const uint8_t *Tx, size_t TxLen,
+                                uint8_t *Rx, size_t RxCap, size_t *RxLenOut,
+                                void *Context)
+{
+    SOCKET s;
+    struct sockaddr_in a;
+    DWORD to = 4000;
+    size_t sent = 0, got = 0;
+
+    (void)Context;
+    s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s == INVALID_SOCKET)
+        return 0;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&to, sizeof(to));
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char *)&to, sizeof(to));
+    memset(&a, 0, sizeof(a));
+    a.sin_family = AF_INET;
+    a.sin_port = htons(Port);
+    a.sin_addr.s_addr = inet_addr(Host);
+    if (connect(s, (struct sockaddr *)&a, sizeof(a)) != 0)
+    {
+        closesocket(s);
+        return 0;
+    }
+    while (sent < TxLen)
+    {
+        int n = send(s, (const char *)(Tx + sent), (int)(TxLen - sent), 0);
+        if (n <= 0) { closesocket(s); return 0; }
+        sent += (size_t)n;
+    }
+    while (got < RxCap)
+    {
+        int n = recv(s, (char *)(Rx + got), (int)(RxCap - got), 0);
+        if (n <= 0) break;
+        got += (size_t)n;
+        if (got >= 4U)
+        {
+            size_t need = 4U + (((size_t)Rx[0] << 24) | ((size_t)Rx[1] << 16) |
+                                ((size_t)Rx[2] << 8)  | (size_t)Rx[3]);
+            if (got >= need) break;
+        }
+    }
+    closesocket(s);
+    if (got < 5U)
+        return 0;
+    *RxLenOut = got;
+    return 1;
+}
+
+DWORD WINAPI NlLiveAdProbeA(const char *DcHost, const char *Domain, const char *Principal,
+                            DWORD *CldapFlagsOut, DWORD *KdcReplyTagOut, DWORD *KdcErrorCodeOut)
+{
+    WSADATA wsa;
+    AD_JOIN_SESSION Session;
+    AD_WIRE_TRANSPORT Transport;
+    uint32_t Flags = 0;
+    uint8_t AsReq[512], KdcReply[1024];
+    size_t AsReqLen, KdcReplyLen = 0;
+    KRB5_ERROR_INFO ErrInfo;
+
+    if (!DcHost || !Domain || !Principal)
+        return ERROR_INVALID_PARAMETER;
+
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0)
+        return ERROR_NETWORK_UNREACHABLE;
+
+    AdJoinSessionInit(&Session, Domain, Principal);
+    Transport.UdpExchange = AdWinsockUdpExchange;
+    Transport.TcpExchange = AdWinsockTcpExchange;
+    Transport.Context = NULL;
+
+    if (!AdWireExchangeCldapPing(&Session, &Transport, DcHost, &Flags))
+    {
+        WSACleanup();
+        return ERROR_NO_SUCH_DOMAIN;
+    }
+    if (CldapFlagsOut) *CldapFlagsOut = (DWORD)Flags;
+
+    AsReqLen = Krb5EncodeAsReq(Domain, Principal, 0x12345678U, AsReq, sizeof(AsReq));
+    if (AsReqLen == 0U ||
+        !AdWireExchangeKdcTcp(&Session, &Transport, DcHost, AsReq, AsReqLen,
+                              KdcReply, sizeof(KdcReply), &KdcReplyLen))
+    {
+        WSACleanup();
+        return ERROR_LOGON_FAILURE;
+    }
+
+    if (KdcReplyTagOut) *KdcReplyTagOut = (KdcReplyLen > 0U) ? (DWORD)KdcReply[0] : 0U;
+    if (KdcErrorCodeOut)
+    {
+        *KdcErrorCodeOut = 0;
+        memset(&ErrInfo, 0, sizeof(ErrInfo));
+        if (Krb5DecodeKrbError(KdcReply, KdcReplyLen, &ErrInfo))
+            *KdcErrorCodeOut = (DWORD)ErrInfo.ErrorCode;
+    }
+
+    WSACleanup();
+    return ERROR_SUCCESS;
+}
+#endif

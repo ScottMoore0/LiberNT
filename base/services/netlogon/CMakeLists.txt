@@ -23,6 +23,6 @@ add_library(netlogon MODULE
 
 set_module_type(netlogon win32dll UNICODE)
 target_link_libraries(netlogon wine ${PSEH_LIB})
-add_importlibs(netlogon advapi32 rpcrt4 msvcrt kernel32 ntdll)
+add_importlibs(netlogon ws2_32 advapi32 rpcrt4 msvcrt kernel32 ntdll)
 add_pch(netlogon precomp.h SOURCE)
 add_cd_file(TARGET netlogon DESTINATION libernt/system32 FOR all)
