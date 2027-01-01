@@ -9,6 +9,7 @@
 /* INCLUDES *******************************************************************/
 
 #include "precomp.h"
+#include "advfw_rule.h"
 
 #define NDEBUG
 #include <debug.h>
@@ -232,6 +233,10 @@ wmain(
     if (pszScriptFileName != NULL)
     {
         dwError = RunScript(pszScriptFileName);
+    }
+    else if (CommandIndex < argc && _wcsicmp(argv[CommandIndex], L"advfirewall") == 0)
+    {
+        dwError = NetshHandleAdvFirewall(argc - CommandIndex, &argv[CommandIndex]);
     }
     else if (CommandIndex < argc)
     {

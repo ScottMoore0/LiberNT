@@ -56,6 +56,7 @@ add_importlibs(lwipcore ntoskrnl)
 target_include_directories(ip BEFORE
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
     PRIVATE ${LWIP_INCLUDE_DIRS}
-    PRIVATE ${LIBERNT_SOURCE_DIR}/drivers/network/tcpip/include)
+    PRIVATE ${LIBERNT_SOURCE_DIR}/drivers/network/tcpip/include
+    PRIVATE ${LIBERNT_SOURCE_DIR}/drivers/network/fwpkclnt)
 
 add_pch(ip precomp.h SOURCE)

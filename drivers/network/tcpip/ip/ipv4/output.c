@@ -6,6 +6,9 @@
  */
 
 #include "precomp.h"
+#include <fwpkclnt_engine.h>
+
+ULONG NTAPI FwpkclntClassifyIpv4Live(const UCHAR *Packet, ULONG Length, UCHAR Direction);
 #include <icmp.h>
 
 static VOID
@@ -128,6 +131,11 @@ IPSendDatagramOnPath(PIP_PACKET Packet, PNEIGHBOR_CACHE_ENTRY Neighbor, ULONGLON
     if (Data != (PCHAR)Header || Available != Packet->TotalSize || !Packet->MappedHeader ||
         (Header->VerIHL >> 4) != 4 || (Header->VerIHL & 15) * 4 != Packet->HeaderSize)
         goto Done;
+    if (FwpkclntClassifyIpv4Live((const UCHAR *)Header, Packet->TotalSize, FWP_DIR_OUTBOUND) == FWP_ACTION_BLOCK)
+    {
+        Status = STATUS_ACCESS_DENIED;
+        goto Done;
+    }
     Mtu = PmtuQuery(Neighbor, Header->DstAddr);
     *PathId = PathTouch(Neighbor->Interface, Header->SrcAddr, Header->DstAddr, Neighbor->Address.Address.IPv4Address);
     if (Packet->TotalSize > Mtu)

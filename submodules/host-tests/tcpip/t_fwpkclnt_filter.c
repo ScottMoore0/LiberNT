@@ -42,5 +42,42 @@ int main(void)
     HOST_CHECK(FwpTableRemoveFilter(&Tbl, IdPermit) == 1);
     HOST_CHECK(FwpTableClassify(&Tbl, &Pkt, &Match) == FWP_ACTION_BLOCK && Match == IdBlock);
 
+
+    /* Pinning test for live stats counters, name-based removal, and fast-path clear */
+    {
+        FWP_FILTER_RULE LiveRule;
+        FWP_FILTER_STATS Stats;
+        uint8_t TcpSyn[40];
+        uint32_t LiveId = 0;
+
+        FwpkclntClearFilters();
+        memset(&LiveRule, 0, sizeof(LiveRule));
+        LiveRule.Weight = 200;
+        LiveRule.Action = FWP_ACTION_BLOCK;
+        LiveRule.Direction = FWP_DIR_OUTBOUND;
+        LiveRule.Protocol = 6;
+        LiveRule.DstIpv4 = 0x0A000202U;
+        LiveRule.DstPrefixLen = 32;
+        LiveRule.DstPortMin = 18888;
+        LiveRule.DstPortMax = 18888;
+        memcpy(LiveRule.Name, "BlockLab", 9);
+
+        memset(TcpSyn, 0, sizeof(TcpSyn));
+        TcpSyn[0] = 0x45; TcpSyn[9] = 6;
+        TcpSyn[12] = 10; TcpSyn[13] = 0; TcpSyn[14] = 2; TcpSyn[15] = 15;
+        TcpSyn[16] = 10; TcpSyn[17] = 0; TcpSyn[18] = 2; TcpSyn[19] = 2;
+        TcpSyn[20] = 0xC0; TcpSyn[21] = 0x01;
+        TcpSyn[22] = (uint8_t)(18888 >> 8); TcpSyn[23] = (uint8_t)(18888 & 0xFF);
+
+        HOST_CHECK(FwpkclntClassifyIpv4(TcpSyn, sizeof(TcpSyn), FWP_DIR_OUTBOUND) == FWP_ACTION_PERMIT);
+        HOST_CHECK(FwpkclntRegisterFilter(&LiveRule, &LiveId) == 1 && LiveId > 0);
+        HOST_CHECK(FwpkclntClassifyIpv4(TcpSyn, sizeof(TcpSyn), FWP_DIR_OUTBOUND) == FWP_ACTION_BLOCK);
+        FwpkclntGetStats(&Stats);
+        HOST_CHECK(Stats.ActiveRules == 1 && Stats.PacketsBlocked >= 1);
+        HOST_CHECK(FwpkclntRemoveFilterByName("blocklab") == 1);
+        HOST_CHECK(FwpkclntClassifyIpv4(TcpSyn, sizeof(TcpSyn), FWP_DIR_OUTBOUND) == FWP_ACTION_PERMIT);
+        FwpkclntClearFilters();
+    }
+
     return HOST_CHECK_DONE();
 }

@@ -14,6 +14,9 @@
 #include "socket_options.h"
 #include <lwip/tcpip.h>
 #include "mptcp_tcp.h"
+#include <fwpkclnt_engine.h>
+
+NTSTATUS NTAPI FwpkclntControlRequest(ULONG IoControlCode, PVOID Buffer, ULONG InLen, ULONG OutLen, PULONG_PTR Information);
 
 static LIST_ENTRY TiChangeIrps;
 static KSPIN_LOCK TiChangeLock;
@@ -421,6 +424,17 @@ InetControl(PDEVICE_OBJECT DeviceObject, PIRP Irp)
                                        (PULONG)&Irp->IoStatus.Information);
             break;
         }
+
+        case IOCTL_FWPKCLNT_ADD_RULE:
+        case IOCTL_FWPKCLNT_DEL_RULE_NAME:
+        case IOCTL_FWPKCLNT_CLEAR_RULES:
+        case IOCTL_FWPKCLNT_GET_STATS:
+            Status = FwpkclntControlRequest(Code,
+                                            Irp->AssociatedIrp.SystemBuffer,
+                                            IrpSp->Parameters.DeviceIoControl.InputBufferLength,
+                                            IrpSp->Parameters.DeviceIoControl.OutputBufferLength,
+                                            &Irp->IoStatus.Information);
+            break;
 
         default:
             break;

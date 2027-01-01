@@ -6,6 +6,9 @@
  */
 
 #include "precomp.h"
+#include <fwpkclnt_engine.h>
+
+ULONG NTAPI FwpkclntClassifyIpv4Live(const UCHAR *Packet, ULONG Length, UCHAR Direction);
 #include <icmp.h>
 
 C_ASSERT(sizeof(IPv4_HEADER) == 20);
@@ -214,6 +217,8 @@ IPReceive(PIP_INTERFACE Interface, PIP_PACKET Packet)
     switch ((UCHAR)Data[0] >> 4)
     {
         case 4:
+            if (FwpkclntClassifyIpv4Live((const UCHAR *)Data, Available, FWP_DIR_INBOUND) == FWP_ACTION_BLOCK)
+                goto Done;
             ReceiveV4(Interface, Packet, Available);
             break;
         case 6:

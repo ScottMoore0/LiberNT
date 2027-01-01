@@ -158,12 +158,14 @@ int NetshAdvFwParseRule(int Argc, const char *const *Argv, NETSH_ADVFW_PARSED_RU
                 Out->Filter.Protocol = 6U;
             else if (AsciiEqI(Val, "UDP"))
                 Out->Filter.Protocol = 17U;
+            else if (AsciiEqI(Val, "ICMP") || AsciiEqI(Val, "ICMPV4"))
+                Out->Filter.Protocol = 1U;
             else if (AsciiEqI(Val, "ANY"))
                 Out->Filter.Protocol = 0U;
             else
                 return 0;
         }
-        else if (AsciiEqI(Key, "localport"))
+        else if (AsciiEqI(Key, "localport") || AsciiEqI(Key, "remoteport"))
         {
             const char *Dash;
             if (AsciiEqI(Val, "any"))
@@ -220,3 +222,128 @@ int NetshAdvFwParseRule(int Argc, const char *const *Argv, NETSH_ADVFW_PARSED_RU
 
     return (Out->Name[0] != '\0' && HasDir && HasAction) ? 1 : 0;
 }
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdio.h>
+
+static HANDLE OpenFwpDevice(void)
+{
+    return CreateFileW(L"\\\\.\\Tcp", GENERIC_READ | GENERIC_WRITE,
+                       FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+}
+
+unsigned long NetshHandleAdvFirewall(int Argc, wchar_t **Argv)
+{
+    HANDLE hDev;
+    DWORD Bytes = 0;
+
+    if (Argc < 4 || _wcsicmp(Argv[1], L"firewall") != 0)
+    {
+        wprintf(L"Usage: netsh advfirewall firewall <add|delete|show> rule ...\n");
+        return ERROR_INVALID_PARAMETER;
+    }
+
+    hDev = OpenFwpDevice();
+    if (hDev == INVALID_HANDLE_VALUE)
+    {
+        DWORD Err = GetLastError();
+        wprintf(L"Failed to open WFP kernel device (err=%lu).\n", Err);
+        return Err;
+    }
+
+    if (_wcsicmp(Argv[2], L"add") == 0 && _wcsicmp(Argv[3], L"rule") == 0)
+    {
+        char ArgBufs[24][128];
+        const char *AsciiArgs[24];
+        int Count = 0, i;
+        NETSH_ADVFW_PARSED_RULE Parsed;
+        uint32_t FilterId = 0;
+
+        for (i = 4; i < Argc && Count < 24; ++i)
+        {
+            int n = WideCharToMultiByte(CP_ACP, 0, Argv[i], -1, ArgBufs[Count], (int)sizeof(ArgBufs[Count]), NULL, NULL);
+            if (n > 0)
+                { AsciiArgs[Count] = ArgBufs[Count]; Count++; }
+        }
+        if (!NetshAdvFwParseRule(Count, AsciiArgs, &Parsed))
+        {
+            CloseHandle(hDev);
+            wprintf(L"Invalid advfirewall add rule syntax.\n");
+            return ERROR_INVALID_PARAMETER;
+        }
+        memcpy(Parsed.Filter.Name, Parsed.Name, sizeof(Parsed.Filter.Name));
+        if (!DeviceIoControl(hDev, IOCTL_FWPKCLNT_ADD_RULE, &Parsed.Filter, sizeof(Parsed.Filter),
+                             &FilterId, sizeof(FilterId), &Bytes, NULL))
+        {
+            DWORD Err = GetLastError();
+            CloseHandle(hDev);
+            wprintf(L"Failed to install WFP rule (err=%lu).\n", Err);
+            return Err;
+        }
+        CloseHandle(hDev);
+        wprintf(L"Ok. Installed WFP filter id=%lu\n", (unsigned long)FilterId);
+        return ERROR_SUCCESS;
+    }
+    else if (_wcsicmp(Argv[2], L"delete") == 0 && _wcsicmp(Argv[3], L"rule") == 0)
+    {
+        char NameBuf[FWP_RULE_NAME_MAX] = {0};
+        int i;
+        for (i = 4; i < Argc; ++i)
+        {
+            if (_wcsnicmp(Argv[i], L"name=", 5) == 0)
+            {
+                WideCharToMultiByte(CP_ACP, 0, Argv[i] + 5, -1, NameBuf, sizeof(NameBuf), NULL, NULL);
+                break;
+            }
+        }
+        if (!NameBuf[0])
+        {
+            CloseHandle(hDev);
+            return ERROR_INVALID_PARAMETER;
+        }
+        if (AsciiEqI(NameBuf, "all"))
+        {
+            BOOL Ok = DeviceIoControl(hDev, IOCTL_FWPKCLNT_CLEAR_RULES, NULL, 0, NULL, 0, &Bytes, NULL);
+            DWORD Err = Ok ? ERROR_SUCCESS : GetLastError();
+            CloseHandle(hDev);
+            if (Ok) wprintf(L"Ok. Cleared all WFP filters.\n");
+            return Err;
+        }
+        else
+        {
+            uint32_t Removed = 0;
+            BOOL Ok = DeviceIoControl(hDev, IOCTL_FWPKCLNT_DEL_RULE_NAME, NameBuf, (DWORD)(strlen(NameBuf) + 1),
+                                      &Removed, sizeof(Removed), &Bytes, NULL);
+            DWORD Err = Ok ? ERROR_SUCCESS : GetLastError();
+            CloseHandle(hDev);
+            if (Ok) wprintf(L"Ok. Deleted %lu rule(s).\n", (unsigned long)Removed);
+            return Err;
+        }
+    }
+    else if (_wcsicmp(Argv[2], L"show") == 0 && _wcsicmp(Argv[3], L"rule") == 0)
+    {
+        FWP_FILTER_STATS Stats;
+        memset(&Stats, 0, sizeof(Stats));
+        if (!DeviceIoControl(hDev, IOCTL_FWPKCLNT_GET_STATS, NULL, 0,
+                             &Stats, sizeof(Stats), &Bytes, NULL))
+        {
+            DWORD Err = GetLastError();
+            CloseHandle(hDev);
+            return Err;
+        }
+        CloseHandle(hDev);
+        wprintf(L"WFP ActiveRules=%lu PacketsEvaluated=%llu PacketsBlocked=%llu PacketsPermitted=%llu\n",
+                (unsigned long)Stats.ActiveRules,
+                (unsigned long long)Stats.PacketsEvaluated,
+                (unsigned long long)Stats.PacketsBlocked,
+                (unsigned long long)Stats.PacketsPermitted);
+        return ERROR_SUCCESS;
+    }
+
+    CloseHandle(hDev);
+    return ERROR_INVALID_PARAMETER;
+}
+#endif

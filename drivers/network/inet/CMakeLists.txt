@@ -31,7 +31,8 @@ set(port "${CMAKE_CURRENT_SOURCE_DIR}/../tcpip")
 target_include_directories(tcpip BEFORE PRIVATE
     "${port}/lwip/src/include"
     "${port}/include"
-    "${port}/include/lwip")
+    "${port}/include/lwip"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../fwpkclnt")
 target_compile_definitions(tcpip PRIVATE NDIS60 NDIS_LEGACY_DRIVER=1 _NTDRIVER_)
 if(ARCH STREQUAL "arm64" AND MSVC)
     add_asm_files(tcpip_arm64_asm "${port}/tcpip/arm64/chksum.S")
@@ -43,9 +44,9 @@ else()
 endif()
 
 target_sources(tcpip PRIVATE "${port}/tcpip/echoreply.c")
-add_dependencies(tcpip xdk bugcodes)
+add_dependencies(tcpip xdk bugcodes fwpkclnt)
 target_link_libraries(tcpip ip wdmsec ${PSEH_LIB})
 set_module_type(tcpip kernelmodedriver)
-add_importlibs(tcpip ndis netio ntoskrnl hal cng)
+add_importlibs(tcpip ndis netio fwpkclnt ntoskrnl hal cng)
 add_cd_file(TARGET tcpip DESTINATION libernt/system32/drivers FOR all)
 add_registry_inf(tcpip_reg.inf)

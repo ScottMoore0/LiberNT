@@ -295,3 +295,5 @@
 @ cdecl FwpkclntRegisterFilter(ptr ptr)
 @ cdecl FwpkclntRemoveFilter(long)
 @ cdecl FwpkclntClassifyIpv4(ptr long long)
+@ stdcall FwpkclntClassifyIpv4Live(ptr long long)
+@ stdcall FwpkclntControlRequest(long ptr long long ptr)

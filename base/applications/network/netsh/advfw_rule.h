@@ -20,4 +20,8 @@ typedef struct _NETSH_ADVFW_PARSED_RULE
 int NetshAdvFwParseIpv4Cidr(const char *Str, uint32_t *IpOut, uint8_t *PrefixOut);
 int NetshAdvFwParseRule(int Argc, const char *const *Argv, NETSH_ADVFW_PARSED_RULE *Out);
 
+#ifdef _WIN32
+unsigned long NetshHandleAdvFirewall(int Argc, wchar_t **Argv);
+#endif
+
 #endif /* _NETSH_ADVFW_RULE_H_ */
