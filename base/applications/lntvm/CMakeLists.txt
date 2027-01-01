@@ -2,6 +2,7 @@ add_executable(lntvm
     virtio_dev.c
     vq_uart.c
     linux_boot.c
+    p9_runner.c
     main.c
     lntvm.rc)
 
