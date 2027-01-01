@@ -7,6 +7,7 @@ list(APPEND SOURCE
     stream.c
     utils.c
     vt_parser.c
+    conpty_session.c
     # conutils.h
     )
 
