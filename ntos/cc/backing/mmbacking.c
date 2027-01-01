@@ -175,8 +175,15 @@ CcMmPrefetch(
     _In_ ULONG Length)
 {
     PCC_NT_MAP NtMap = Context;
+    ULONG Attempts = 0;
+    NTSTATUS Status;
 
-    return MiSegmentPrefetch(NtMap->Control->Segment, Offset, Length);
+    do
+    {
+        Status = MiSegmentPrefetchResident(NtMap->Control->Segment, Offset, Length);
+    } while (NT_SUCCESS(MiWaitForMemory(Status, &Attempts)) && Status == STATUS_NO_MEMORY);
+
+    return Status;
 }
 
 static

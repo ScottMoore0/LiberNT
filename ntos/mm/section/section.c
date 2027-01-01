@@ -5293,7 +5293,6 @@ MiSegmentZeroAbsent(
     return Status;
 }
 
-static
 NTSTATUS
 MiSegmentPrefetchResident(
     _Inout_ PMI_SEGMENT Segment,

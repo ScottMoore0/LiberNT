@@ -115,15 +115,19 @@ CcZeroRange(
     return Status;
 }
 
+#define CC_PREFETCH_CHUNK (4 * CC_VIEW_SIZE)
+
 NTSTATUS
 CcPrefetchRange(
     _Inout_ PCC_MAP Map,
     _In_ ULONG64 FileOffset,
     _In_ ULONG64 Length)
 {
+    ULONG MaxChunk = (Map->Ops.Prefetch != NULL) ? CC_PREFETCH_CHUNK : CC_VIEW_SIZE;
+
     while (Length != 0)
     {
-        ULONG Chunk = CC_VIEW_SIZE - (ULONG)(FileOffset & CC_VIEW_MASK);
+        ULONG Chunk = MaxChunk - (ULONG)(FileOffset & (MaxChunk - 1));
         NTSTATUS Status;
 
         if (Chunk > Length)
@@ -131,7 +135,10 @@ CcPrefetchRange(
 
         if (!Map->Ops.IsResident(Map->Context, FileOffset, Chunk))
         {
-            Status = Map->Ops.MakeResident(Map->Context, FileOffset, Chunk, ~0ULL);
+            if (Map->Ops.Prefetch != NULL)
+                Status = Map->Ops.Prefetch(Map->Context, FileOffset, Chunk);
+            else
+                Status = Map->Ops.MakeResident(Map->Context, FileOffset, Chunk, ~0ULL);
             if (!NT_SUCCESS(Status))
                 return Status;
         }
