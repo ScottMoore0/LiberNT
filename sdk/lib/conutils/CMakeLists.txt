@@ -6,6 +6,7 @@ list(APPEND SOURCE
     screen.c
     stream.c
     utils.c
+    vt_parser.c
     # conutils.h
     )
 

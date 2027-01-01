@@ -6,3 +6,9 @@
 host_c_test(NAME appxsvc.index SOURCE t_index.c COMPONENT appxsvc)
 host_c_test(NAME appxsvc.manifest SOURCE t_manifest.c COMPONENT appxsvc
             INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/xmllite ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include/wine)
+
+host_c_test(NAME appxsvc.package_dependency SOURCE t_package_dependency.c)
+
+host_c_test(NAME appxsvc.pri_parser SOURCE t_pri_parser.c)
+host_c_test(NAME appxsvc.ipp_codec SOURCE t_ipp_codec.c)
+host_c_test(NAME appxsvc.vt_parser SOURCE t_vt_parser.c)
