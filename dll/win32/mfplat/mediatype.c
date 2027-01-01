@@ -2861,6 +2861,9 @@ HRESULT WINAPI MFGetStrideForBitmapInfoHeader(DWORD fourcc, DWORD width, LONG *s
 
     TRACE("%s, %lu, %p.\n", mf_debugstr_fourcc(fourcc), width, stride);
 
+    if (!stride)
+        return E_POINTER;
+
     memcpy(&subtype, &MFVideoFormat_Base, sizeof(subtype));
     subtype.Data1 = fourcc;
 
@@ -2883,9 +2886,14 @@ HRESULT WINAPI MFGetStrideForBitmapInfoHeader(DWORD fourcc, DWORD width, LONG *s
 HRESULT WINAPI MFCalculateImageSize(REFGUID subtype, UINT32 width, UINT32 height, UINT32 *size)
 {
     struct uncompressed_video_format *format;
+    UINT64 aligned_width;
+    UINT64 total;
     unsigned int stride;
 
     TRACE("%s, %u, %u, %p.\n", debugstr_mf_guid(subtype), width, height, size);
+
+    if (!subtype || !size)
+        return E_POINTER;
 
     if (!height)
         return E_INVALIDARG;
@@ -2908,39 +2916,52 @@ HRESULT WINAPI MFCalculateImageSize(REFGUID subtype, UINT32 width, UINT32 height
         case MAKEFOURCC('4','2','0','O'):
         case MAKEFOURCC('Y','4','1','P'):
             /* 2 x 2 block, interleaving UV for half the height */
-            *size = ((width + 1) & ~1) * height * 3 / 2;
+            aligned_width = ((UINT64)width + 1) & ~(UINT64)1;
+            total = aligned_width * height * 3 / 2;
             break;
         case MAKEFOURCC('P','0','1','0'):
         case MAKEFOURCC('P','0','1','6'):
             /* width is rounded up to a multiple of two */
-            *size = ((width + 1) & ~1) * height * 3;
+            aligned_width = ((UINT64)width + 1) & ~(UINT64)1;
+            total = aligned_width * height * 3;
             break;
         case MAKEFOURCC('I','4','2','2'):
         case MAKEFOURCC('P','2','0','8'):
-            *size = ((width + 1) & ~1) * height * 2;
+            aligned_width = ((UINT64)width + 1) & ~(UINT64)1;
+            total = aligned_width * height * 2;
             break;
         case MAKEFOURCC('P','2','1','0'):
         case MAKEFOURCC('P','2','1','6'):
         case MAKEFOURCC('Y','2','1','0'):
         case MAKEFOURCC('Y','2','1','6'):
-            *size = ((width + 1) & ~1) * height * 4;
+            aligned_width = ((UINT64)width + 1) & ~(UINT64)1;
+            total = aligned_width * height * 4;
             break;
         case MAKEFOURCC('I','4','4','4'):
-            *size = width * height * 3;
+            total = (UINT64)width * height * 3;
             break;
         case MAKEFOURCC('N','V','1','1'):
-            *size = ((width + 3) & ~3) * height * 3 / 2;
+            aligned_width = ((UINT64)width + 3) & ~(UINT64)3;
+            total = aligned_width * height * 3 / 2;
             break;
         case D3DFMT_L8:
         case D3DFMT_L16:
         case D3DFMT_D16:
-            *size = width * (format->bpp / 8) * height;
+            total = (UINT64)width * (format->bpp / 8) * height;
             break;
         default:
             stride = mf_get_stride_for_format(format, width);
-            *size = stride * height;
+            total = (UINT64)stride * height;
+            break;
     }
 
+    if (total > MAXUINT32)
+    {
+        *size = 0;
+        return E_INVALIDARG;
+    }
+
+    *size = (UINT32)total;
     return S_OK;
 }
 
@@ -2950,10 +2971,14 @@ HRESULT WINAPI MFCalculateImageSize(REFGUID subtype, UINT32 width, UINT32 height
 HRESULT WINAPI MFGetPlaneSize(DWORD fourcc, DWORD width, DWORD height, DWORD *size)
 {
     struct uncompressed_video_format *format;
+    UINT64 total;
     unsigned int stride;
     GUID subtype;
 
     TRACE("%s, %lu, %lu, %p.\n", mf_debugstr_fourcc(fourcc), width, height, size);
+
+    if (!size)
+        return E_POINTER;
 
     memcpy(&subtype, &MFVideoFormat_Base, sizeof(subtype));
     subtype.Data1 = fourcc;
@@ -2976,23 +3001,31 @@ HRESULT WINAPI MFGetPlaneSize(DWORD fourcc, DWORD width, DWORD height, DWORD *si
         case MAKEFOURCC('4','2','0','O'):
         case MAKEFOURCC('P','0','1','0'):
         case MAKEFOURCC('P','0','1','6'):
-            *size = stride * height * 3 / 2;
+            total = (UINT64)stride * height * 3 / 2;
             break;
         case MAKEFOURCC('Y','4','1','P'):
-            *size = width * height * 3 / 2;
+            total = (UINT64)width * height * 3 / 2;
             break;
         case MAKEFOURCC('I','4','2','2'):
         case MAKEFOURCC('P','2','1','0'):
         case MAKEFOURCC('P','2','1','6'):
-            *size = stride * height * 2;
+            total = (UINT64)stride * height * 2;
             break;
         case MAKEFOURCC('I','4','4','4'):
-            *size = stride * height * 3;
+            total = (UINT64)stride * height * 3;
             break;
         default:
-            *size = stride * height;
+            total = (UINT64)stride * height;
+            break;
     }
 
+    if (total > MAXDWORD)
+    {
+        *size = 0;
+        return E_INVALIDARG;
+    }
+
+    *size = (DWORD)total;
     return S_OK;
 }
 
