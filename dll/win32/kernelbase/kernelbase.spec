@@ -1548,3 +1548,10 @@
 @ stdcall VerifyPackageRelativeApplicationId(wstr)
 @ stdcall RegDisablePredefinedCacheEx() advapi32.RegDisablePredefinedCacheEx
 @ stdcall -arch=arm64,riscv64 CopyMemoryNonTemporal(ptr ptr long) ntdll.RtlCopyMemoryNonTemporal
+
+@ stdcall AddPackageDependency(wstr long long ptr ptr)
+@ stdcall DeletePackageDependency(wstr)
+@ stdcall GetIdForPackageDependencyContext(ptr ptr)
+@ stdcall GetResolvedPackageFullNameForPackageDependency(wstr ptr)
+@ stdcall RemovePackageDependency(ptr)
+@ stdcall TryCreatePackageDependency(ptr wstr int64 long long wstr long ptr)
