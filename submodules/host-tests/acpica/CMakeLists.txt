@@ -61,3 +61,6 @@ host_c_test(NAME acpi.iommu_dmar_ivrs SOURCE t_iommu_dmar_ivrs.c
 
 host_c_test(NAME acpi.iommu_domain SOURCE t_iommu_domain.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include)
+
+host_c_test(NAME acpi.iommu_dma SOURCE t_iommu_dma.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include)
