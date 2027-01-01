@@ -12,6 +12,7 @@ list(APPEND HAL_GENERIC_SOURCE
     generic/drive.c
     generic/gsihints.c
     generic/halinit.c
+    generic/iommu_hal.c
     generic/kdpci.c
     generic/memory.c
     generic/misc.c

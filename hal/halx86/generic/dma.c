@@ -272,6 +272,10 @@ HalGetAdapter(
         AdapterObject->MapRegistersPerChannel = Pages;
     }
 
+    {
+        extern VOID NTAPI HalpIommuRegisterDmaAdapter(_In_ PDEVICE_DESCRIPTION, _In_ ULONG);
+        HalpIommuRegisterDmaAdapter(DeviceDescription, AdapterObject->MapRegistersPerChannel);
+    }
     *NumberOfMapRegisters = AdapterObject->MapRegistersPerChannel;
     return AdapterObject;
 }

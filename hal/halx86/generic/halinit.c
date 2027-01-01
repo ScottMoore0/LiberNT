@@ -137,6 +137,10 @@ HalInitSystem(
             KeBugCheckEx(ACPI_BIOS_ERROR, Status, 0, 0, 0);
         }
 
+        /* Discover ACPI DMAR/IVRS hardware IOMMU units */
+        extern VOID NTAPI HalpInitializeIommu(_In_ PLOADER_PARAMETER_BLOCK LoaderBlock);
+        HalpInitializeIommu(LoaderBlock);
+
         /* Initialize the PICs */
         HalpInitializePICs(TRUE);
 
