@@ -1269,9 +1269,10 @@ NwifiSupplicantSendMessage4(
         Status = NwifiWaitSend(SendWait, NWIFI_EAPOL_SEND_WAIT_MS);
         if (Status == NDIS_STATUS_PENDING)
         {
-            /* FIXME: a message 4 still queued when the keys go in may leave under the new pairwise key */
-            DPRINT1("NWIFI: WPA2 message 4 not sent after %u ms\n", NWIFI_EAPOL_SEND_WAIT_MS);
-            Status = NDIS_STATUS_SUCCESS;
+            DPRINT1("NWIFI: WPA2 message 4 not sent after %u ms; cancelling before key install\n",
+                    NWIFI_EAPOL_SEND_WAIT_MS);
+            NdisFCancelSendNetBufferLists(Adapter->FilterHandle, SendWait);
+            Status = NDIS_STATUS_REQUEST_ABORTED;
         }
     }
     NwifiReleaseSendWait(SendWait);
