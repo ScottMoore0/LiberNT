@@ -222,19 +222,126 @@ ChecksumNetBuffer(
 
 static
 void
+ResolveIPv6FinalDestinationFromBuffer(
+    _In_reads_bytes_(Length) UCHAR const * Packet,
+    _In_ ULONG Length,
+    _In_ ULONG IpHeaderOffset,
+    _In_ ULONG TransportHeaderOffset,
+    _Out_writes_bytes_(16) UCHAR * FinalDestination)
+{
+    UCHAR const * const ipHeader = Packet + IpHeaderOffset;
+    RtlCopyMemory(FinalDestination, ipHeader + 24, 16);
+
+    UCHAR nextHeader = ipHeader[6];
+    ULONG cursor = IpHeaderOffset + 40;
+
+    while (cursor < TransportHeaderOffset && cursor + 2 <= Length)
+    {
+        if (nextHeader == 0 || nextHeader == 60)
+        {
+            ULONG const extLen = (static_cast<ULONG>(Packet[cursor + 1]) + 1) * 8;
+            if (extLen > TransportHeaderOffset - cursor || cursor + extLen > Length)
+                break;
+            nextHeader = Packet[cursor];
+            cursor += extLen;
+        }
+        else if (nextHeader == 44)
+        {
+            if (8 > TransportHeaderOffset - cursor || cursor + 8 > Length)
+                break;
+            nextHeader = Packet[cursor];
+            cursor += 8;
+        }
+        else if (nextHeader == 43)
+        {
+            ULONG const extLen = (static_cast<ULONG>(Packet[cursor + 1]) + 1) * 8;
+            if (extLen > TransportHeaderOffset - cursor || cursor + extLen > Length)
+                break;
+            if (cursor + 4 <= Length && Packet[cursor + 3] > 0 && extLen >= 24)
+            {
+                RtlCopyMemory(FinalDestination, Packet + cursor + extLen - 16, 16);
+            }
+            nextHeader = Packet[cursor];
+            cursor += extLen;
+        }
+        else
+        {
+            break;
+        }
+    }
+}
+
+static
+void
+ResolveIPv6FinalDestinationFromNetBuffer(
+    _In_ NET_BUFFER * NetBuffer,
+    _In_reads_bytes_(40) UCHAR const * IpHeader,
+    _In_ ULONG IpHeaderOffset,
+    _In_ ULONG TransportHeaderOffset,
+    _Out_writes_bytes_(16) UCHAR * FinalDestination)
+{
+    RtlCopyMemory(FinalDestination, IpHeader + 24, 16);
+
+    UCHAR nextHeader = IpHeader[6];
+    ULONG cursor = IpHeaderOffset + 40;
+
+    while (cursor < TransportHeaderOffset && TransportHeaderOffset - cursor >= 2)
+    {
+        UCHAR extHead[4] = {};
+        ULONG const peekLen = (TransportHeaderOffset - cursor >= 4) ? 4 : 2;
+        if (!NT_SUCCESS(ReadNetBuffer(NetBuffer, cursor, extHead, peekLen)))
+            break;
+
+        if (nextHeader == 0 || nextHeader == 60)
+        {
+            ULONG const extLen = (static_cast<ULONG>(extHead[1]) + 1) * 8;
+            if (extLen > TransportHeaderOffset - cursor)
+                break;
+            nextHeader = extHead[0];
+            cursor += extLen;
+        }
+        else if (nextHeader == 44)
+        {
+            if (8 > TransportHeaderOffset - cursor)
+                break;
+            nextHeader = extHead[0];
+            cursor += 8;
+        }
+        else if (nextHeader == 43)
+        {
+            ULONG const extLen = (static_cast<ULONG>(extHead[1]) + 1) * 8;
+            if (extLen > TransportHeaderOffset - cursor)
+                break;
+            if (peekLen >= 4 && extHead[3] > 0 && extLen >= 24)
+            {
+                (void)ReadNetBuffer(NetBuffer, cursor + extLen - 16, FinalDestination, 16);
+            }
+            nextHeader = extHead[0];
+            cursor += extLen;
+        }
+        else
+        {
+            break;
+        }
+    }
+}
+
+static
+void
 AddPseudoHeader(
     _Inout_ CHECKSUM_ACCUMULATOR & Accumulator,
     _In_ UCHAR const * IpHeader,
+    _In_opt_ UCHAR const * FinalIPv6Destination,
     _In_ BOOLEAN IsIPv6,
     _In_ UCHAR Protocol,
     _In_ ULONG TransportLength)
 {
-    /* TODO: use the final destination of an IPv6 routing header in the pseudo-header */
     CHECKSUM_ACCUMULATOR addresses = {};
 
     if (IsIPv6)
     {
-        ChecksumAdd(addresses, IpHeader + 8, 32);
+        ChecksumAdd(addresses, IpHeader + 8, 16);
+        ChecksumAdd(addresses, FinalIPv6Destination ? FinalIPv6Destination : (IpHeader + 24), 16);
     }
     else
     {
@@ -410,8 +517,16 @@ SegLibDeferredChecksumPacket(
         return status;
     }
 
+    UCHAR ipv6FinalDest[16];
+    UCHAR const * finalDest = nullptr;
+    if (IsIPv6 && TransportHeaderOffset > IpHeaderOffset + 40)
+    {
+        ResolveIPv6FinalDestinationFromNetBuffer(NetBuffer, ipHeader, IpHeaderOffset, TransportHeaderOffset, ipv6FinalDest);
+        finalDest = ipv6FinalDest;
+    }
+
     CHECKSUM_ACCUMULATOR accumulator = {};
-    AddPseudoHeader(accumulator, ipHeader, IsIPv6, isTcp ? IPPROTO_TCP_VALUE : IPPROTO_UDP_VALUE, transportLength);
+    AddPseudoHeader(accumulator, ipHeader, finalDest, IsIPv6, isTcp ? IPPROTO_TCP_VALUE : IPPROTO_UDP_VALUE, transportLength);
     status = ChecksumNetBuffer(NetBuffer, TransportHeaderOffset, transportLength, accumulator);
 
     if (!NT_SUCCESS(status))
@@ -458,8 +573,16 @@ ChecksumSegment(
     UCHAR * const checksum = transportHeader + (IsTcp ? 16 : 6);
     CHECKSUM_ACCUMULATOR accumulator = {};
 
+    UCHAR ipv6FinalDest[16];
+    UCHAR const * finalDest = nullptr;
+    if (IsIPv6 && TransportHeaderOffset > IpHeaderOffset + 40)
+    {
+        ResolveIPv6FinalDestinationFromBuffer(Packet, Length, IpHeaderOffset, TransportHeaderOffset, ipv6FinalDest);
+        finalDest = ipv6FinalDest;
+    }
+
     WriteBigEndian16(checksum, 0);
-    AddPseudoHeader(accumulator, ipHeader, IsIPv6, IsTcp ? IPPROTO_TCP_VALUE : IPPROTO_UDP_VALUE, transportLength);
+    AddPseudoHeader(accumulator, ipHeader, finalDest, IsIPv6, IsTcp ? IPPROTO_TCP_VALUE : IPPROTO_UDP_VALUE, transportLength);
     ChecksumAdd(accumulator, transportHeader, transportLength);
 
     USHORT value = ChecksumFinish(accumulator);
