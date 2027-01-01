@@ -8,6 +8,7 @@ add_definitions(-DWIN32_LEAN_AND_MEAN=)
 list(APPEND SOURCE
     netlogon.c
     discovery.c
+    krb5_codec.c
     rpcserver.c
     precomp.h)
 
