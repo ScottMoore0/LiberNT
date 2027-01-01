@@ -1,0 +1,8 @@
+@ stdcall EnterCriticalPolicySection(long)
+@ stdcall FreeGPOListW(ptr)
+@ stdcall GetAppliedGPOListW(long wstr ptr ptr ptr)
+@ stdcall LeaveCriticalPolicySection(ptr)
+@ stdcall RefreshPolicy(long)
+@ stdcall RefreshPolicyEx(long long)
+@ stdcall RegisterGPNotification(ptr long)
+@ stdcall UnregisterGPNotification(ptr)
