@@ -93,6 +93,8 @@ typedef struct _NVME_QUEUE
     ULONG SqDoorbell;
     ULONG CqDoorbell;
     BOOLEAN Created;
+    ULONG NextSlotHint;
+    ULONGLONG FreeSlotBitmap[NVME_IO_QUEUE_ENTRIES / 64];
     PSCSI_REQUEST_BLOCK Outstanding[NVME_IO_QUEUE_ENTRIES];
 } NVME_QUEUE, *PNVME_QUEUE;
 

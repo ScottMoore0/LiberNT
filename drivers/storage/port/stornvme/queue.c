@@ -12,6 +12,88 @@
  * queue, I/O queues take dedicated vectors when the grant is large enough
  * and share the tail vectors round-robin otherwise.
  */
+static
+VOID
+NvmeResetFreeSlots(_Inout_ PNVME_QUEUE Queue)
+{
+    ULONG MaxSlots;
+    ULONG Word;
+
+    RtlZeroMemory(Queue->FreeSlotBitmap, sizeof(Queue->FreeSlotBitmap));
+    Queue->NextSlotHint = 0;
+    if (Queue->Entries <= Queue->CommandIdBase)
+        return;
+
+    MaxSlots = Queue->Entries - Queue->CommandIdBase;
+    if (MaxSlots > NVME_IO_QUEUE_ENTRIES)
+        MaxSlots = NVME_IO_QUEUE_ENTRIES;
+
+    for (Word = 0; Word < NVME_IO_QUEUE_ENTRIES / 64; Word++)
+    {
+        ULONG Base = Word * 64;
+        if (Base >= MaxSlots)
+            break;
+        if (MaxSlots - Base >= 64)
+            Queue->FreeSlotBitmap[Word] = ~0ULL;
+        else
+            Queue->FreeSlotBitmap[Word] = (1ULL << (MaxSlots - Base)) - 1ULL;
+    }
+}
+
+static
+ULONG
+NvmeClaimFreeSlot(_Inout_ PNVME_QUEUE Queue, _In_ ULONG MaxSlots)
+{
+    ULONG Words = (MaxSlots + 63) / 64;
+    ULONG StartWord;
+    ULONG Step;
+
+    if (Words == 0)
+        return MaxSlots;
+    if (Words > NVME_IO_QUEUE_ENTRIES / 64)
+        Words = NVME_IO_QUEUE_ENTRIES / 64;
+
+    StartWord = (Queue->NextSlotHint >> 6) % Words;
+    for (Step = 0; Step < Words; Step++)
+    {
+        ULONG Word = (StartWord + Step) % Words;
+        ULONGLONG Mask = Queue->FreeSlotBitmap[Word];
+
+        if (Mask != 0)
+        {
+            ULONG Bit;
+            ULONG Slot;
+#if defined(_MSC_VER) && defined(_WIN64)
+            unsigned long Idx;
+            _BitScanForward64(&Idx, Mask);
+            Bit = (ULONG)Idx;
+#elif defined(__GNUC__) || defined(__clang__)
+            Bit = (ULONG)__builtin_ctzll(Mask);
+#else
+            Bit = 0;
+            while (((Mask >> Bit) & 1ULL) == 0)
+                Bit++;
+#endif
+            Slot = (Word << 6) + Bit;
+            if (Slot < MaxSlots)
+            {
+                Queue->FreeSlotBitmap[Word] &= ~(1ULL << Bit);
+                Queue->NextSlotHint = (Slot + 1) % MaxSlots;
+                return Slot;
+            }
+        }
+    }
+    return MaxSlots;
+}
+
+static
+VOID
+NvmeReleaseFreeSlot(_Inout_ PNVME_QUEUE Queue, _In_ ULONG Slot)
+{
+    if (Slot < NVME_IO_QUEUE_ENTRIES)
+        Queue->FreeSlotBitmap[Slot >> 6] |= (1ULL << (Slot & 63));
+}
+
 ULONG
 NvmeQueueVector(_In_ PNVME_DEVICE_EXTENSION Device, _In_ ULONG QueueId)
 {
@@ -45,6 +127,7 @@ NvmeCreateIoQueues(_In_ PNVME_DEVICE_EXTENSION Device)
         RtlZeroMemory(Queue->Sq, (SIZE_T)Queue->Entries << Queue->SqEntryShift);
         RtlZeroMemory(Queue->Cq, Queue->Entries * sizeof(NVME_COMPLETION));
         RtlZeroMemory(Queue->Outstanding, sizeof(Queue->Outstanding));
+        NvmeResetFreeSlots(Queue);
 
         RtlZeroMemory(&Command, sizeof(Command));
         NVME_COMMAND_SET_OPCODE(&Command, NVME_ADMIN_CREATE_CQ, 0);
@@ -139,11 +222,7 @@ NvmeSubmitIoCommand(_In_ PNVME_DEVICE_EXTENSION Device,
         goto Busy;
 
     ASSERT(Queue->CommandIdBase < Queue->Entries);
-    for (Slot = 0; Slot < Queue->Entries - Queue->CommandIdBase; Slot++)
-    {
-        if (Queue->Outstanding[Slot] == NULL)
-            break;
-    }
+    Slot = NvmeClaimFreeSlot(Queue, Queue->Entries - Queue->CommandIdBase);
     if (Slot >= Queue->Entries - Queue->CommandIdBase)
         goto Busy;
 
@@ -217,6 +296,7 @@ NvmeProcessIoCompletionsLocked(_In_ PNVME_DEVICE_EXTENSION Device,
             Batch[Collected].SlotType = NVME_SLOT_FREE;
             Collected++;
             Queue->Outstanding[Slot] = NULL;
+            NvmeReleaseFreeSlot(Queue, Slot);
         }
         else
         {
@@ -295,6 +375,7 @@ NvmeRetireQueue(_In_ PNVME_DEVICE_EXTENSION Device, _In_ PNVME_QUEUE Queue, _In_
             Queue->Outstanding[Slot] = NULL;
         }
     }
+    NvmeResetFreeSlots(Queue);
     NvmeReleaseLock(Device, &Lock);
 
     for (Slot = 0; Slot < Count; Slot++)
