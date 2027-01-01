@@ -186,3 +186,7 @@ host_c_test(NAME dxgkrnl.pointer_caps_two_displays SOURCE t_pointer_caps_two_dis
 host_c_test(NAME dxgkrnl.viogpu3d_proto SOURCE t_viogpu3d_proto.c COMPONENT softgpu
             SOURCES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d/viogpu3d_cmd.c
             INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d)
+
+host_c_test(NAME dxgkrnl.viogpu3d_virtio_pci SOURCE t_viogpu3d_virtio_pci.c COMPONENT softgpu
+            SOURCES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d/virtio_pci.c
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d)

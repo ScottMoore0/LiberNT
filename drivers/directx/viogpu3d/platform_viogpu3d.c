@@ -7,6 +7,7 @@
 #include "softgpu.h"
 #include "softgpu_2d_core.h"
 #include "viogpu3d_proto.h"
+#include "virtio_pci.h"
 
 #define VIOGPU3D_TAG                '3GoV'
 #define VIOGPU3D_DEFAULT_WIDTH      1280u
@@ -28,6 +29,7 @@ typedef struct _VIOGPU3D_CONTEXT
     ULONG ScanoutResourceId;
     ULONG Context3dId;
     VIOGPU3D_CAPS Caps;
+    VIOGPU_SPLIT_VQ ControlVq;
     BOOLEAN DisplayEnabled;
 } VIOGPU3D_CONTEXT, *PVIOGPU3D_CONTEXT;
 
@@ -216,6 +218,7 @@ VioGpu3dOpen(
     Context->FrameBuffer = MmGetPhysicalAddress(Context->FrameBufferVa);
     Context->FrameBufferLength = BackingBytes;
 
+    (VOID)VirtioVqInit(&Context->ControlVq, VIOGPU_RING_SIZE);
     VioGpu3dCapsInit(&Context->Caps,
                      VIRTIO_GPU_F_VIRGL | VIRTIO_GPU_F_EDID | VIRTIO_GPU_F_RESOURCE_BLOB | VIRTIO_GPU_F_CONTEXT_INIT,
                      1u,
