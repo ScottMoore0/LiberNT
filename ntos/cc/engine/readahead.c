@@ -27,14 +27,16 @@ CcReadAheadNote(
     _Out_ PULONG AheadLength)
 {
     ULONG64 End = FileOffset + Length;
+    ULONG64 BaseWindow;
     ULONG64 Window;
     ULONG64 From;
     ULONG64 To;
+    ULONG Shift;
 
     *AheadOffset = 0;
     *AheadLength = 0;
 
-    if (State->Disabled || Length == 0)
+    if (State->Disabled || Length == 0 || End < FileOffset)
         return FALSE;
 
     if (FileOffset == State->LastEnd)
@@ -52,8 +54,10 @@ CcReadAheadNote(
     if (State->SequentialHits < CC_SEQUENTIAL_HITS)
         return FALSE;
 
-    Window = (ULONG64)State->Granularity << ((State->SequentialHits > 8) ? 3 : (State->SequentialHits / 3));
-    if (Window > CC_READ_AHEAD_MAX)
+    BaseWindow = (Length > State->Granularity) ? (ULONG64)Length : (ULONG64)State->Granularity;
+    Shift = (State->SequentialHits > 14) ? 7 : (State->SequentialHits / 2);
+    Window = BaseWindow << Shift;
+    if (Window > CC_READ_AHEAD_MAX || Window < BaseWindow)
         Window = CC_READ_AHEAD_MAX;
 
     if (State->AheadEnd >= End + Window / 2)
@@ -61,11 +65,14 @@ CcReadAheadNote(
 
     From = (State->AheadEnd > End) ? State->AheadEnd : End;
     To = End + Window;
-    if (To > FileSize)
+    if (To < End || To > FileSize)
         To = FileSize;
 
     if (From >= To)
         return FALSE;
+
+    if (To - From > MAXULONG)
+        To = From + MAXULONG;
 
     State->AheadEnd = To;
     *AheadOffset = From;
