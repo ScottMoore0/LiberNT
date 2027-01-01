@@ -59,7 +59,8 @@ static HRESULT get_library_for_classid(const WCHAR *classid, WCHAR **out)
         struct activatable_class_data *activatable_class = (struct activatable_class_data *)data.lpData;
         void *ptr = (BYTE *)data.lpSectionBase + activatable_class->module_offset;
         *out = wcsdup(ptr);
-        return S_OK;
+        if (data.hActCtx) ReleaseActCtx(data.hActCtx);
+        return *out ? S_OK : E_OUTOFMEMORY;
     }
 
     /* load class registry key */
@@ -68,8 +69,45 @@ static HRESULT get_library_for_classid(const WCHAR *classid, WCHAR **out)
         return REGDB_E_READREGDB;
     if (RegOpenKeyExW(hkey_root, classid, 0, KEY_READ, &hkey_class))
     {
-        WARN("Class %s not found in registry\n", debugstr_w(classid));
+        WCHAR app_dir[MAX_PATH], probe[MAX_PATH];
+        DWORD dir_len;
+        const WCHAR *dot;
+
         RegCloseKey(hkey_root);
+
+        /* Unpackaged self-contained WinRT fallback: probe hierarchical <Namespace>.dll in app dir */
+        dir_len = GetModuleFileNameW(NULL, app_dir, ARRAY_SIZE(app_dir));
+        if (dir_len > 0 && dir_len < ARRAY_SIZE(app_dir))
+        {
+            WCHAR *slash = wcsrchr(app_dir, L'\\');
+            if (slash)
+            {
+                *(slash + 1) = 0;
+                for (dot = wcsrchr(classid, L'.'); dot && dot > classid; )
+                {
+                    size_t prefix_len = (size_t)(dot - classid);
+                    size_t base_len = wcslen(app_dir);
+                    if (base_len + prefix_len + 5 < ARRAY_SIZE(probe))
+                    {
+                        memcpy(probe, app_dir, base_len * sizeof(WCHAR));
+                        memcpy(probe + base_len, classid, prefix_len * sizeof(WCHAR));
+                        memcpy(probe + base_len + prefix_len, L".dll", 5 * sizeof(WCHAR));
+                        if (GetFileAttributesW(probe) != INVALID_FILE_ATTRIBUTES)
+                        {
+                            *out = wcsdup(probe);
+                            return *out ? S_OK : E_OUTOFMEMORY;
+                        }
+                    }
+                    {
+                        const WCHAR *prev = dot - 1;
+                        while (prev > classid && *prev != L'.') --prev;
+                        dot = (*prev == L'.') ? prev : NULL;
+                    }
+                }
+            }
+        }
+
+        WARN("Class %s not found in registry\n", debugstr_w(classid));
         return REGDB_E_CLASSNOTREG;
     }
     RegCloseKey(hkey_root);
@@ -109,6 +147,7 @@ static HRESULT get_library_for_classid(const WCHAR *classid, WCHAR **out)
         buf = expanded;
     }
 
+    RegCloseKey(hkey_class);
     *out = buf;
     return S_OK;
 
