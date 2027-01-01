@@ -823,9 +823,16 @@ USBSTOR_HandleDeviceControl(
 
             RtlZeroMemory(BusInfo, ReplyLength);
 
-            BusInfo->NumberOfBuses = 1;
-            BusInfo->BusData[0].NumberOfLogicalUnits = 1; //FIXME
-            BusInfo->BusData[0].InitiatorBusId = 0;
+            {
+                PFDO_DEVICE_EXTENSION FdoExt = PDODeviceExtension->LowerDeviceObject
+                    ? (PFDO_DEVICE_EXTENSION)PDODeviceExtension->LowerDeviceObject->DeviceExtension
+                    : NULL;
+                UCHAR LunCount = (FdoExt && FdoExt->Common.IsFDO) ? (UCHAR)(FdoExt->MaxLUN + 1) : 1;
+
+                BusInfo->NumberOfBuses = 1;
+                BusInfo->BusData[0].NumberOfLogicalUnits = LunCount;
+                BusInfo->BusData[0].InitiatorBusId = 0;
+            }
             BusInfo->BusData[0].InquiryDataOffset = sizeof(SCSI_ADAPTER_BUS_INFO);
 
             ScsiInquiryData->PathId = 0;
