@@ -30,6 +30,44 @@
 #include "native_stubs.h"
 
 #ifdef __LIBERNT__
+W32KAPI BOOL WINAPI NtGdiAddRemoteFontToDC( HDC hdc, void *buffer, ULONG size, void *ufi );
+W32KAPI BOOL WINAPI NtGdiAddRemoteMMInstanceToDC( HDC hdc, void *dv, ULONG size );
+W32KAPI BOOL WINAPI NtGdiAnyLinkedFonts( void );
+W32KAPI BOOL WINAPI NtGdiCheckBitmapBits( HDC hdc, HANDLE hcm, void *bits, ULONG format, ULONG width, ULONG height, ULONG stride, BYTE *results );
+W32KAPI BOOL WINAPI NtGdiColorCorrectPalette( HDC hdc, HPALETTE hpal, ULONG first, ULONG count, PALETTEENTRY *entries, ULONG cmd );
+W32KAPI BOOL WINAPI NtGdiCombineTransform( XFORM *dst, const XFORM *src1, const XFORM *src2 );
+W32KAPI BOOL WINAPI NtGdiConvertMetafileRect( HDC hdc, RECTL *rect );
+W32KAPI BOOL WINAPI NtGdiDeleteColorTransform( HDC hdc, HANDLE hcm );
+W32KAPI BOOL WINAPI NtGdiDoBanding( HDC hdc, BOOL start, POINTL *origin, SIZEL *size );
+W32KAPI BOOL WINAPI NtGdiEnableEudc( BOOL enable );
+W32KAPI BOOL WINAPI NtGdiEnumFontClose( ULONG_PTR id );
+W32KAPI BOOL WINAPI NtGdiEudcLoadUnloadLink( const WCHAR *base_face, UINT base_len, const WCHAR *eudc_path, UINT path_len, INT priority, INT font_link_type, BOOL load );
+W32KAPI BOOL WINAPI NtGdiForceUFIMapping( HDC hdc, void *ufi );
+W32KAPI HANDLE WINAPI NtGdiGetColorSpaceforBitmap( HBITMAP hbm );
+W32KAPI HANDLE WINAPI NtGdiGetDhpdev( HANDLE hdev );
+W32KAPI ULONG WINAPI NtGdiGetEmbedFonts( void );
+W32KAPI DWORD WINAPI NtGdiGetGlyphIndicesWInternal( HDC hdc, const WCHAR *str, INT count, WORD *gi, DWORD flags, BOOL subset );
+W32KAPI INT WINAPI NtGdiGetLinkedUFIs( HDC hdc, void *ufi_buf, INT buf_size );
+W32KAPI BOOL WINAPI NtGdiGetMonitorID( HDC hdc, DWORD size, WCHAR *id );
+W32KAPI ULONG WINAPI NtGdiGetPerBandInfo( HDC hdc, void *info );
+W32KAPI NTSTATUS WINAPI NtGdiGetStats( HANDLE hproc, INT index, INT pid_type, void *results, UINT result_size );
+W32KAPI BOOL WINAPI NtGdiMakeInfoDC( HDC hdc, BOOL set );
+W32KAPI BOOL WINAPI NtGdiMonoBitmap( HBITMAP hbm );
+W32KAPI INT WINAPI NtGdiQueryFonts( void *ufi_list, ULONG buf_size, LARGE_INTEGER *timestamp );
+W32KAPI BOOL WINAPI NtGdiRemoveMergeFont( HDC hdc, void *ufi );
+W32KAPI ULONG WINAPI NtGdiSetFontEnumeration( ULONG type );
+W32KAPI BOOL WINAPI NtGdiSetFontXform( HDC hdc, DWORD xscale, DWORD yscale );
+W32KAPI ULONG WINAPI NtGdiSetIcmMode( HDC hdc, ULONG cmd, ULONG mode );
+W32KAPI BOOL WINAPI NtGdiSetLinkedUFIs( HDC hdc, void *ufi, ULONG count );
+W32KAPI BOOL WINAPI NtGdiSetSizeDevice( HDC hdc, INT cx, INT cy );
+W32KAPI BOOL WINAPI NtGdiSetupPublicCFONT( HDC hdc, HFONT hfont, ULONG ul );
+W32KAPI BOOL WINAPI NtGdiUMPDEngFreeUserMem( void *kernel_mem );
+W32KAPI BOOL WINAPI NtGdiUnloadPrinterDriver( const WCHAR *driver_name, ULONG cb_name );
+W32KAPI BOOL WINAPI NtGdiUnmapMemFont( void *view );
+W32KAPI BOOL WINAPI NtGdiUpdateTransform( HDC hdc );
+#endif
+
+#ifdef __LIBERNT__
 W32KAPI ULONG WINAPI NtGdiEnumObjects( HDC hdc, INT type, ULONG size, void *buffer );
 W32KAPI DWORD WINAPI NtGdiGetCharacterPlacementW( HDC hdc, const WCHAR *str, INT count, INT max_extent,
                                                   GCP_RESULTSW *results, DWORD flags );
@@ -3560,5 +3598,308 @@ NTSTATUS WINAPI wow64_NtGdiPolyPatBlt( UINT *args )
     }
 
     return NtGdiPolyPatBlt( hdc, rop, poly, count, mode );
+}
+#endif
+
+#ifdef __LIBERNT__
+NTSTATUS WINAPI wow64_NtGdiAddRemoteFontToDC( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    void *buffer = get_ptr( &args );
+    ULONG size = get_ulong( &args );
+    void *ufi = get_ptr( &args );
+
+    return NtGdiAddRemoteFontToDC( hdc, buffer, size, ufi );
+}
+
+NTSTATUS WINAPI wow64_NtGdiAddRemoteMMInstanceToDC( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    void *dv = get_ptr( &args );
+    ULONG size = get_ulong( &args );
+
+    return NtGdiAddRemoteMMInstanceToDC( hdc, dv, size );
+}
+
+NTSTATUS WINAPI wow64_NtGdiAnyLinkedFonts( UINT *args )
+{
+    return NtGdiAnyLinkedFonts();
+}
+
+NTSTATUS WINAPI wow64_NtGdiCheckBitmapBits( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    HANDLE hcm = get_handle( &args );
+    void *bits = get_ptr( &args );
+    ULONG format = get_ulong( &args );
+    ULONG width = get_ulong( &args );
+    ULONG height = get_ulong( &args );
+    ULONG stride = get_ulong( &args );
+    BYTE *results = get_ptr( &args );
+
+    return NtGdiCheckBitmapBits( hdc, hcm, bits, format, width, height, stride, results );
+}
+
+NTSTATUS WINAPI wow64_NtGdiColorCorrectPalette( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    HPALETTE hpal = get_handle( &args );
+    ULONG first = get_ulong( &args );
+    ULONG count = get_ulong( &args );
+    PALETTEENTRY *entries = get_ptr( &args );
+    ULONG cmd = get_ulong( &args );
+
+    return NtGdiColorCorrectPalette( hdc, hpal, first, count, entries, cmd );
+}
+
+NTSTATUS WINAPI wow64_NtGdiCombineTransform( UINT *args )
+{
+    XFORM *dst = get_ptr( &args );
+    const XFORM *src1 = get_ptr( &args );
+    const XFORM *src2 = get_ptr( &args );
+
+    return NtGdiCombineTransform( dst, src1, src2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiConvertMetafileRect( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    RECTL *rect = get_ptr( &args );
+
+    return NtGdiConvertMetafileRect( hdc, rect );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDeleteColorTransform( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    HANDLE hcm = get_handle( &args );
+
+    return NtGdiDeleteColorTransform( hdc, hcm );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDoBanding( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    BOOL start = get_ulong( &args );
+    POINTL *origin = get_ptr( &args );
+    SIZEL *size = get_ptr( &args );
+
+    return NtGdiDoBanding( hdc, start, origin, size );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEnableEudc( UINT *args )
+{
+    BOOL enable = get_ulong( &args );
+
+    return NtGdiEnableEudc( enable );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEnumFontClose( UINT *args )
+{
+    ULONG_PTR id = get_ulong( &args );
+
+    return NtGdiEnumFontClose( id );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEudcLoadUnloadLink( UINT *args )
+{
+    const WCHAR *base_face = get_ptr( &args );
+    UINT base_len = get_ulong( &args );
+    const WCHAR *eudc_path = get_ptr( &args );
+    UINT path_len = get_ulong( &args );
+    INT priority = get_ulong( &args );
+    INT font_link_type = get_ulong( &args );
+    BOOL load = get_ulong( &args );
+
+    return NtGdiEudcLoadUnloadLink( base_face, base_len, eudc_path, path_len, priority, font_link_type, load );
+}
+
+NTSTATUS WINAPI wow64_NtGdiForceUFIMapping( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    void *ufi = get_ptr( &args );
+
+    return NtGdiForceUFIMapping( hdc, ufi );
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetColorSpaceforBitmap( UINT *args )
+{
+    HBITMAP hbm = get_handle( &args );
+
+    return HandleToUlong( NtGdiGetColorSpaceforBitmap( hbm ));
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetDhpdev( UINT *args )
+{
+    HANDLE hdev = get_handle( &args );
+
+    return HandleToUlong( NtGdiGetDhpdev( hdev ));
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetEmbedFonts( UINT *args )
+{
+    return NtGdiGetEmbedFonts();
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetGlyphIndicesWInternal( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    const WCHAR *str = get_ptr( &args );
+    INT count = get_ulong( &args );
+    WORD *gi = get_ptr( &args );
+    DWORD flags = get_ulong( &args );
+    BOOL subset = get_ulong( &args );
+
+    return NtGdiGetGlyphIndicesWInternal( hdc, str, count, gi, flags, subset );
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetLinkedUFIs( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    void *ufi_buf = get_ptr( &args );
+    INT buf_size = get_ulong( &args );
+
+    return NtGdiGetLinkedUFIs( hdc, ufi_buf, buf_size );
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetMonitorID( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    DWORD size = get_ulong( &args );
+    WCHAR *id = get_ptr( &args );
+
+    return NtGdiGetMonitorID( hdc, size, id );
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetPerBandInfo( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    void *info = get_ptr( &args );
+
+    return NtGdiGetPerBandInfo( hdc, info );
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetStats( UINT *args )
+{
+    HANDLE hproc = get_handle( &args );
+    INT index = get_ulong( &args );
+    INT pid_type = get_ulong( &args );
+    void *results = get_ptr( &args );
+    UINT result_size = get_ulong( &args );
+
+    return NtGdiGetStats( hproc, index, pid_type, results, result_size );
+}
+
+NTSTATUS WINAPI wow64_NtGdiMakeInfoDC( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    BOOL set = get_ulong( &args );
+
+    return NtGdiMakeInfoDC( hdc, set );
+}
+
+NTSTATUS WINAPI wow64_NtGdiMonoBitmap( UINT *args )
+{
+    HBITMAP hbm = get_handle( &args );
+
+    return NtGdiMonoBitmap( hbm );
+}
+
+NTSTATUS WINAPI wow64_NtGdiQueryFonts( UINT *args )
+{
+    void *ufi_list = get_ptr( &args );
+    ULONG buf_size = get_ulong( &args );
+    LARGE_INTEGER *timestamp = get_ptr( &args );
+
+    return NtGdiQueryFonts( ufi_list, buf_size, timestamp );
+}
+
+NTSTATUS WINAPI wow64_NtGdiRemoveMergeFont( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    void *ufi = get_ptr( &args );
+
+    return NtGdiRemoveMergeFont( hdc, ufi );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSetFontEnumeration( UINT *args )
+{
+    ULONG type = get_ulong( &args );
+
+    return NtGdiSetFontEnumeration( type );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSetFontXform( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    DWORD xscale = get_ulong( &args );
+    DWORD yscale = get_ulong( &args );
+
+    return NtGdiSetFontXform( hdc, xscale, yscale );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSetIcmMode( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    ULONG cmd = get_ulong( &args );
+    ULONG mode = get_ulong( &args );
+
+    return NtGdiSetIcmMode( hdc, cmd, mode );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSetLinkedUFIs( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    void *ufi = get_ptr( &args );
+    ULONG count = get_ulong( &args );
+
+    return NtGdiSetLinkedUFIs( hdc, ufi, count );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSetSizeDevice( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    INT cx = get_ulong( &args );
+    INT cy = get_ulong( &args );
+
+    return NtGdiSetSizeDevice( hdc, cx, cy );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSetupPublicCFONT( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+    HFONT hfont = get_handle( &args );
+    ULONG ul = get_ulong( &args );
+
+    return NtGdiSetupPublicCFONT( hdc, hfont, ul );
+}
+
+NTSTATUS WINAPI wow64_NtGdiUMPDEngFreeUserMem( UINT *args )
+{
+    void *kernel_mem = get_ptr( &args );
+
+    return NtGdiUMPDEngFreeUserMem( kernel_mem );
+}
+
+NTSTATUS WINAPI wow64_NtGdiUnloadPrinterDriver( UINT *args )
+{
+    const WCHAR *driver_name = get_ptr( &args );
+    ULONG cb_name = get_ulong( &args );
+
+    return NtGdiUnloadPrinterDriver( driver_name, cb_name );
+}
+
+NTSTATUS WINAPI wow64_NtGdiUnmapMemFont( UINT *args )
+{
+    void *view = get_ptr( &args );
+
+    return NtGdiUnmapMemFont( view );
+}
+
+NTSTATUS WINAPI wow64_NtGdiUpdateTransform( UINT *args )
+{
+    HDC hdc = get_handle( &args );
+
+    return NtGdiUpdateTransform( hdc );
 }
 #endif
