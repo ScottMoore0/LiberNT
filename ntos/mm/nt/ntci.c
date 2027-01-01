@@ -193,6 +193,90 @@ MiImageInDriverCatalogs(
     return Listed;
 }
 
+#define MI_CI_MAX_OWNER_ROOTS 16
+#define MI_CI_MAX_OWNER_CERT  16384
+
+static
+BOOLEAN
+MiVerifyOwnerTrustedImage(
+    _Inout_ PMI_CI_FILE File,
+    _In_ ULONGLONG FileSize,
+    _In_ ULONGLONG Now)
+{
+    static const UNICODE_STRING KeyName = RTL_CONSTANT_STRING(
+        L"\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\CI\\TrustedRoots");
+    OBJECT_ATTRIBUTES Attributes;
+    HANDLE KeyHandle = NULL;
+    PKEY_VALUE_FULL_INFORMATION Info = NULL;
+    ULONG InfoSize = sizeof(KEY_VALUE_FULL_INFORMATION) + 256 + MI_CI_MAX_OWNER_CERT;
+    CI_TRUST_ROOT Roots[MI_CI_MAX_OWNER_ROOTS];
+    PUCHAR RootBuffers[MI_CI_MAX_OWNER_ROOTS];
+    SIZE_T RootCount = 0, i;
+    UCHAR ImageSha256[32];
+    BOOLEAN HaveSha256 = FALSE;
+    BOOLEAN Verified = FALSE;
+    ULONG Index = 0, ResultLength;
+    NTSTATUS Status;
+
+    PAGED_CODE();
+
+    InitializeObjectAttributes(&Attributes, (PUNICODE_STRING)&KeyName,
+                               OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
+    Status = ZwOpenKey(&KeyHandle, KEY_READ, &Attributes);
+    if (!NT_SUCCESS(Status))
+        return FALSE;
+
+    Info = ExAllocatePoolWithTag(PagedPool, InfoSize, TAG_CODE_INTEGRITY);
+    if (!Info)
+    {
+        ZwClose(KeyHandle);
+        return FALSE;
+    }
+
+    for (;; ++Index)
+    {
+        Status = ZwEnumerateValueKey(KeyHandle, Index, KeyValueFullInformation,
+                                     Info, InfoSize, &ResultLength);
+        if (Status == STATUS_NO_MORE_ENTRIES)
+            break;
+        if (!NT_SUCCESS(Status) || Info->Type != REG_BINARY || Info->DataLength == 0)
+            continue;
+
+        if (Info->DataLength == 32)
+        {
+            const UCHAR (*Entry)[32] = (const UCHAR (*)[32])((PUCHAR)Info + Info->DataOffset);
+            if (!HaveSha256)
+                HaveSha256 = CiImageDigest(MiCiReadFile, File, FileSize, 0, ImageSha256) != 0;
+            if (HaveSha256 && CiDigestInAllowlist(ImageSha256, Entry, 1))
+            {
+                Verified = TRUE;
+                break;
+            }
+        }
+        else if (RootCount < MI_CI_MAX_OWNER_ROOTS && Info->DataLength <= MI_CI_MAX_OWNER_CERT)
+        {
+            PUCHAR Copy = ExAllocatePoolWithTag(PagedPool, Info->DataLength, TAG_CODE_INTEGRITY);
+            if (Copy)
+            {
+                RtlCopyMemory(Copy, (PUCHAR)Info + Info->DataOffset, Info->DataLength);
+                RootBuffers[RootCount] = Copy;
+                Roots[RootCount].Der = Copy;
+                Roots[RootCount].Size = Info->DataLength;
+                ++RootCount;
+            }
+        }
+    }
+
+    if (!Verified && RootCount != 0 && NT_SUCCESS(File->Status))
+        Verified = CiVerifyImageWithRoots(MiCiReadFile, File, FileSize, Now, Roots, RootCount) != 0;
+
+    for (i = 0; i < RootCount; ++i)
+        ExFreePoolWithTag(RootBuffers[i], TAG_CODE_INTEGRITY);
+    ExFreePoolWithTag(Info, TAG_CODE_INTEGRITY);
+    ZwClose(KeyHandle);
+    return Verified;
+}
+
 NTSTATUS
 MiVerifyImageSigning(
     _In_ PFILE_OBJECT FileObject,
@@ -268,6 +352,11 @@ MiVerifyImageSigning(
         {
             Verified = MiImageInDriverCatalogs(&File, (ULONGLONG)Size.QuadPart,
                                                Time.QuadPart / 10000000ULL - 11644473600ULL);
+        }
+        if (!Verified && NT_SUCCESS(File.Status))
+        {
+            Verified = MiVerifyOwnerTrustedImage(&File, (ULONGLONG)Size.QuadPart,
+                                                 Time.QuadPart / 10000000ULL - 11644473600ULL);
         }
     }
 

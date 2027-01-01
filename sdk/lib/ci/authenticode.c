@@ -375,11 +375,13 @@ CiParseCertificate(mbedtls_x509_crt *Chain, CI_DER Certificate)
 }
 
 static int
-CiVerifySigner(CI_SIGNED_DATA *Signed, uint64_t Time, int Timestamp)
+CiVerifySignerWithRoots(CI_SIGNED_DATA *Signed, uint64_t Time, int Timestamp,
+                        const CI_TRUST_ROOT *CustomRoots, size_t CustomRootCount)
 {
     mbedtls_x509_crt Chain, Roots, Candidate;
     unsigned char Digest[64];
     unsigned int Index, Leaf = CI_MAX_CERTIFICATES;
+    size_t RootIndex, LoadedRoots = 0;
     uint32_t Flags;
     int Result = 0;
     const char *Eku = Timestamp ? MBEDTLS_OID_TIME_STAMPING : MBEDTLS_OID_CODE_SIGNING;
@@ -407,11 +409,28 @@ CiVerifySigner(CI_SIGNED_DATA *Signed, uint64_t Time, int Timestamp)
         if (Index != Leaf && !CiParseCertificate(&Chain, Signed->Certificates[Index]))
             goto Exit;
     }
-    if (mbedtls_x509_crt_parse_der(&Roots, CiMicrosoftRoot2010, sizeof(CiMicrosoftRoot2010)) || mbedtls_x509_crt_parse_der(&Roots, CiMicrosoftRoot2011, sizeof(CiMicrosoftRoot2011)))
-        goto Exit;
+    if (CustomRoots != NULL)
+    {
+        for (RootIndex = 0; RootIndex < CustomRootCount; ++RootIndex)
+        {
+            if (CustomRoots[RootIndex].Der != NULL && CustomRoots[RootIndex].Size != 0 &&
+                !mbedtls_x509_crt_parse_der(&Roots, CustomRoots[RootIndex].Der, CustomRoots[RootIndex].Size))
+            {
+                ++LoadedRoots;
+            }
+        }
+        if (LoadedRoots == 0)
+            goto Exit;
+    }
+    else
+    {
+        if (mbedtls_x509_crt_parse_der(&Roots, CiMicrosoftRoot2010, sizeof(CiMicrosoftRoot2010)) ||
+            mbedtls_x509_crt_parse_der(&Roots, CiMicrosoftRoot2011, sizeof(CiMicrosoftRoot2011)))
+            goto Exit;
+    }
     if (mbedtls_x509_crt_check_key_usage(&Chain, MBEDTLS_X509_KU_DIGITAL_SIGNATURE) || !mbedtls_x509_crt_has_ext_type(&Chain, MBEDTLS_X509_EXT_EXTENDED_KEY_USAGE) || mbedtls_x509_crt_check_extended_key_usage(&Chain, Eku, strlen(Eku)))
         goto Exit;
-    if (!Timestamp && !CiMicrosoftPublisher(&Chain))
+    if (CustomRoots == NULL && !Timestamp && !CiMicrosoftPublisher(&Chain))
         goto Exit;
     if (mbedtls_x509_crt_verify_with_profile(&Chain, &Roots, NULL, &Profile, NULL, &Flags, CiCheckCertificateTime, &Time))
         goto Exit;
@@ -422,6 +441,12 @@ Exit:
     mbedtls_x509_crt_free(&Chain);
     mbedtls_x509_crt_free(&Roots);
     return Result;
+}
+
+static int
+CiVerifySigner(CI_SIGNED_DATA *Signed, uint64_t Time, int Timestamp)
+{
+    return CiVerifySignerWithRoots(Signed, Time, Timestamp, NULL, 0);
 }
 
 static int
@@ -621,7 +646,8 @@ CiHashImage(const CI_IMAGE *Image, mbedtls_md_type_t Type, unsigned char Digest[
 }
 
 static int
-CiVerifyImageSignature(const CI_IMAGE *Image, CI_SIGNED_DATA *Signed, uint64_t Now)
+CiVerifyImageSignatureWithRoots(const CI_IMAGE *Image, CI_SIGNED_DATA *Signed, uint64_t Now,
+                                const CI_TRUST_ROOT *Roots, size_t RootCount)
 {
     CI_DER Value, Sequence, ImageHash;
     CI_CURSOR Cursor, Inner;
@@ -642,9 +668,15 @@ CiVerifyImageSignature(const CI_IMAGE *Image, CI_SIGNED_DATA *Signed, uint64_t N
         return 0;
     if (!CiVerifyTimestamp(Signed, Now, &SigningTime))
         SigningTime = Now;
-    if (!CiVerifySigner(Signed, SigningTime, 0))
+    if (!CiVerifySignerWithRoots(Signed, SigningTime, 0, Roots, RootCount))
         return 0;
     return CiHashImage(Image, ImageDigestType, Digest) && !memcmp(Digest, ImageHash.Data, ImageHash.Size);
+}
+
+static int
+CiVerifyImageSignature(const CI_IMAGE *Image, CI_SIGNED_DATA *Signed, uint64_t Now)
+{
+    return CiVerifyImageSignatureWithRoots(Image, Signed, Now, NULL, 0);
 }
 
 static int
@@ -840,7 +872,27 @@ CiCatalogMember(CI_DER List, const unsigned char Sha256[32], const unsigned char
 }
 
 int
-CiCatalogListsImage(const unsigned char *Catalog, size_t CatalogSize, const unsigned char Sha256[32], const unsigned char Sha1[20], uint64_t Now)
+CiDigestInAllowlist(const unsigned char Digest[32], const unsigned char (*Allowlist)[32], size_t Count)
+{
+    size_t i, j;
+
+    if (!Digest || !Allowlist || Count == 0)
+        return 0;
+    for (i = 0; i < Count; ++i)
+    {
+        unsigned char Diff = 0;
+        for (j = 0; j < 32; ++j)
+            Diff |= Digest[j] ^ Allowlist[i][j];
+        if (Diff == 0)
+            return 1;
+    }
+    return 0;
+}
+
+int
+CiCatalogListsImageWithRoots(const unsigned char *Catalog, size_t CatalogSize,
+                             const unsigned char Sha256[32], const unsigned char Sha1[20],
+                             uint64_t Now, const CI_TRUST_ROOT *Roots, size_t RootCount)
 {
     CI_CURSOR Cursor;
     CI_DER ContentInfo;
@@ -848,6 +900,8 @@ CiCatalogListsImage(const unsigned char *Catalog, size_t CatalogSize, const unsi
     uint64_t SigningTime = Now;
     int Result = 0;
 
+    if (Roots != NULL && RootCount == 0)
+        return 0;
     Cursor.Data = Catalog;
     Cursor.Size = CatalogSize;
     if (!CiReadDer(&Cursor, 0x30, &ContentInfo))
@@ -859,14 +913,21 @@ CiCatalogListsImage(const unsigned char *Catalog, size_t CatalogSize, const unsi
     {
         if (!CiVerifyTimestamp(Signed, Now, &SigningTime))
             SigningTime = Now;
-        Result = CiVerifySigner(Signed, SigningTime, 0);
+        Result = CiVerifySignerWithRoots(Signed, SigningTime, 0, Roots, RootCount);
     }
     CiFree(Signed);
     return Result;
 }
 
 int
-CiVerifyMicrosoftImage(CI_READ_FILE Read, void *Context, uint64_t Size, uint64_t Now)
+CiCatalogListsImage(const unsigned char *Catalog, size_t CatalogSize, const unsigned char Sha256[32], const unsigned char Sha1[20], uint64_t Now)
+{
+    return CiCatalogListsImageWithRoots(Catalog, CatalogSize, Sha256, Sha1, Now, NULL, 0);
+}
+
+int
+CiVerifyImageWithRoots(CI_READ_FILE Read, void *Context, uint64_t Size, uint64_t Now,
+                       const CI_TRUST_ROOT *Roots, size_t RootCount)
 {
     uint32_t CertificateSize;
     CI_IMAGE Image;
@@ -876,6 +937,8 @@ CiVerifyMicrosoftImage(CI_READ_FILE Read, void *Context, uint64_t Size, uint64_t
     CI_CURSOR Cursor;
     int Result = 0;
 
+    if (Roots != NULL && RootCount == 0)
+        return 0;
     if (!CiLoadImage(Read, Context, Size, 0, &Image, &CertificateSize))
         return 0;
     Certificates = CiAllocate(1, CertificateSize);
@@ -897,9 +960,18 @@ CiVerifyMicrosoftImage(CI_READ_FILE Read, void *Context, uint64_t Size, uint64_t
     }
     if (!CiParseSignedData(ContentInfo, 0, &Signed))
         goto Exit;
-    Result = CiVerifyImageSignature(&Image, &Signed, Now) || CiVerifyNestedSignatures(&Image, &Signed, Now);
+    if (Roots != NULL)
+        Result = CiVerifyImageSignatureWithRoots(&Image, &Signed, Now, Roots, RootCount);
+    else
+        Result = CiVerifyImageSignature(&Image, &Signed, Now) || CiVerifyNestedSignatures(&Image, &Signed, Now);
 Exit:
     CiFree(Certificates);
     CiFree(Image.Buffer);
     return Result;
+}
+
+int
+CiVerifyMicrosoftImage(CI_READ_FILE Read, void *Context, uint64_t Size, uint64_t Now)
+{
+    return CiVerifyImageWithRoots(Read, Context, Size, Now, NULL, 0);
 }
