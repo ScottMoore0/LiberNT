@@ -1,4 +1,5 @@
 enable_language(CXX)
+host_c_test(NAME audio.avrt_tog SOURCE t_avrt_tog.c)
 set(Pi ${LIBERNT_HOST_SOURCE_ROOT}/drivers/platform/rpi3winsync)
 host_c_test(NAME audio.rpi_hdmi_platform SOURCE rpi-hdmi-platform-test.c COMPONENT ufx01000
     INCLUDES ${Pi}/reactos-compat/mailbox ${Pi}/reactos-compat ${Pi}/drivers/mailbox/bcm2836)

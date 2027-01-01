@@ -3,6 +3,7 @@ spec2def(avrt.dll avrt.spec)
 
 list(APPEND SOURCE
     main.c
+    tog_core.c
     ${CMAKE_CURRENT_BINARY_DIR}/avrt_stubs.c
     ${CMAKE_CURRENT_BINARY_DIR}/avrt.def)
 
