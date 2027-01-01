@@ -997,3 +997,7 @@ endif()
 if(BUILD_TESTING AND HOST_TEST_INTL)
     add_subdirectory(intl)
 endif()
+
+if(BUILD_TESTING)
+    add_subdirectory(frameworkudk)
+endif()
