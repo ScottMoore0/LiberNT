@@ -306,7 +306,11 @@ TestDirty(void)
         CHECK(CcCopyRange(&Map, 8 * MB, MB + CC_VIEW_SIZE, TRUE, MoveFromBuffer, &Move, NULL) == STATUS_SUCCESS);
         Calls = Cache.FlushCalls;
         CHECK(CcDirtyFlush(&Map, 0, (ULONG64)-1, ~0u, &Flushed) == STATUS_SUCCESS);
-        CHECK(Flushed == (MB + CC_VIEW_SIZE) >> PAGE_SHIFT && Cache.FlushCalls == Calls + 2);
+        CHECK(Flushed == (MB + CC_VIEW_SIZE) >> PAGE_SHIFT && Cache.FlushCalls == Calls + 1);
+        CHECK(CcCopyRange(&Map, 8 * MB, 2 * MB + CC_VIEW_SIZE, TRUE, MoveFromBuffer, &Move, NULL) == STATUS_SUCCESS);
+        Calls = Cache.FlushCalls;
+        CHECK(CcDirtyFlush(&Map, 0, (ULONG64)-1, ~0u, &Flushed) == STATUS_SUCCESS);
+        CHECK(Flushed == (2 * MB + CC_VIEW_SIZE) >> PAGE_SHIFT && Cache.FlushCalls == Calls + 2);
         CHECK(Map.DirtyPages == 0 && memcmp(File.Disk + 8 * MB, Data, MB + CC_VIEW_SIZE) == 0);
 
         CHECK(CcCopyRange(&Map, 8 * MB + CC_VIEW_SIZE - PAGE_SIZE, 2 * PAGE_SIZE, TRUE, MoveFromBuffer, &Move, NULL) ==
