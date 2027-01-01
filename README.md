@@ -1,3 +1,7 @@
+> **Unofficial Staging Fork (`staging` branch):** This branch integrates an upstream-first
+> queue of atomic PR branches (`pr/*`) on top of upstream `LiberNT/LiberNT` (`master`).
+> See [`STAGING.md`](STAGING.md) for the branch layout and upstream submission plan.
+
 > **English** | [中文](translations/zh-CN/README.md) | [Français](translations/fr-FR/README.md) | [Español](translations/es-ES/README.md) | [日本語](translations/ja-JP/README.md) | [العربية](translations/ar-MA/README.md) | [Українська](translations/uk-UA/README.md)
 
 <p align="center">
