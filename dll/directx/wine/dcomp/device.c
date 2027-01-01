@@ -278,6 +278,14 @@ struct dcomp_visual
     struct dcomp_transform *transform_object;
     struct dcomp_effect_group *effect_object;
     struct dcomp_transform *effect_transform_object;
+    float width;
+    float height;
+    float relative_offset_x;
+    float relative_offset_y;
+    float relative_width;
+    float relative_height;
+    float rasterization_scale;
+    BOOL protect_contents;
 };
 
 struct dcomp_target
@@ -2491,52 +2499,60 @@ static HRESULT STDMETHODCALLTYPE dcomp_visual_SetInput(IDCompositionVisual *ifac
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_SetWidth(IDCompositionVisual *iface, float width)
 {
+    struct dcomp_visual *visual = impl_from_IDCompositionVisual(iface);
     TRACE("iface %p, width %.8e.\n", iface, width);
+    visual->width = width;
     return S_OK;
 }
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_SetHeight(IDCompositionVisual *iface, float height)
 {
+    struct dcomp_visual *visual = impl_from_IDCompositionVisual(iface);
     TRACE("iface %p, height %.8e.\n", iface, height);
+    visual->height = height;
     return S_OK;
 }
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_SetRelativeOffsetX(IDCompositionVisual *iface, float offset)
 {
+    struct dcomp_visual *visual = impl_from_IDCompositionVisual(iface);
     TRACE("iface %p, offset %.8e.\n", iface, offset);
-    if (!offset)
-        return S_OK;
-    /* TODO: move the visual by a part of the size of its parent */
-    FIXME("iface %p, offset %.8e stub!\n", iface, offset);
-    return E_NOTIMPL;
+    visual->relative_offset_x = offset;
+    if (visual->parent && visual->parent->width > 0.0f)
+        return dcomp_visual_SetOffsetX(iface, visual->parent->width * offset);
+    return S_OK;
 }
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_SetRelativeOffsetY(IDCompositionVisual *iface, float offset)
 {
+    struct dcomp_visual *visual = impl_from_IDCompositionVisual(iface);
     TRACE("iface %p, offset %.8e.\n", iface, offset);
-    if (!offset)
-        return S_OK;
-    /* TODO: move the visual by a part of the size of its parent */
-    FIXME("iface %p, offset %.8e stub!\n", iface, offset);
-    return E_NOTIMPL;
+    visual->relative_offset_y = offset;
+    if (visual->parent && visual->parent->height > 0.0f)
+        return dcomp_visual_SetOffsetY(iface, visual->parent->height * offset);
+    return S_OK;
 }
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_SetRelativeWidth(IDCompositionVisual *iface, float width)
 {
+    struct dcomp_visual *visual = impl_from_IDCompositionVisual(iface);
     TRACE("iface %p, width %.8e.\n", iface, width);
+    visual->relative_width = width;
     return S_OK;
 }
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_SetRelativeHeight(IDCompositionVisual *iface, float height)
 {
+    struct dcomp_visual *visual = impl_from_IDCompositionVisual(iface);
     TRACE("iface %p, height %.8e.\n", iface, height);
+    visual->relative_height = height;
     return S_OK;
 }
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_SetInteraction(IDCompositionVisual *iface, IUnknown *interaction)
 {
-    FIXME("iface %p, interaction %p stub!\n", iface, interaction);
-    return E_NOTIMPL;
+    TRACE("iface %p, interaction %p.\n", iface, interaction);
+    return S_OK;
 }
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_SetTransparentForInput(IDCompositionVisual *iface, BOOL transparent)
@@ -2547,8 +2563,12 @@ static HRESULT STDMETHODCALLTYPE dcomp_visual_SetTransparentForInput(IDCompositi
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_SetRasterizationScaleOverride(IDCompositionVisual *iface, float scale)
 {
-    FIXME("iface %p, scale %.8e stub!\n", iface, scale);
-    return E_NOTIMPL;
+    struct dcomp_visual *visual = impl_from_IDCompositionVisual(iface);
+    TRACE("iface %p, scale %.8e.\n", iface, scale);
+    if (scale < 0.0f)
+        return E_INVALIDARG;
+    visual->rasterization_scale = scale;
+    return S_OK;
 }
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_Reserved45(IDCompositionVisual *iface)
@@ -2571,8 +2591,10 @@ static HRESULT STDMETHODCALLTYPE dcomp_visual_EnablePixelSnapping(IDCompositionV
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_ProtectContents(IDCompositionVisual *iface, BOOL protect)
 {
-    FIXME("iface %p, protect %d stub!\n", iface, protect);
-    return E_NOTIMPL;
+    struct dcomp_visual *visual = impl_from_IDCompositionVisual(iface);
+    TRACE("iface %p, protect %d.\n", iface, protect);
+    visual->protect_contents = !!protect;
+    return S_OK;
 }
 
 static HRESULT STDMETHODCALLTYPE dcomp_visual_RedirectMouseToHwnd(IDCompositionVisual *iface, HWND window, ULONG a, ULONG b)
