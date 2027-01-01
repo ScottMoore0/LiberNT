@@ -8477,6 +8477,8 @@ XHCI_HandleTransferEvent(
 
         if (CompletionCode == XHCI_COMPLETION_SUCCESS ||
             CompletionCode == XHCI_COMPLETION_SHORT_PACKET ||
+            CompletionCode == XHCI_COMPLETION_RING_UNDERRUN ||
+            CompletionCode == XHCI_COMPLETION_RING_OVERRUN ||
             CompletionCode == XHCI_COMPLETION_STOPPED ||
             CompletionCode == XHCI_COMPLETION_STOPPED_SHORT_PACKET ||
             CompletionCode == XHCI_COMPLETION_STOPPED_LENGTH_INVALID ||
