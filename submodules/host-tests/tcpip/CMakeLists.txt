@@ -92,3 +92,6 @@ endforeach()
 host_c_test(NAME tcpip.octets SOURCE t_octets.c COMPONENT ip)
 host_c_test(NAME tcpip.entity_list SOURCE t_entity_list.c COMPONENT tcpip DEFINES _POSIX_C_SOURCE=200809L)
 host_c_test(NAME tcpip.core_lock SOURCE t_core_lock.c COMPONENT ip)
+
+host_c_test(NAME tcpip.fwpkclnt_filter SOURCE t_fwpkclnt_filter.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/fwpkclnt)
