@@ -499,3 +499,90 @@ HRESULT WINAPI WindowsTrimStringEnd(HSTRING str1, HSTRING str2, HSTRING *out)
     return (len < priv1->header.length) ? WindowsCreateString(priv1->header.str, len, out) :
                                    WindowsDuplicateString(str1, out);
 }
+
+#ifdef __LIBERNT__
+/***********************************************************************
+ *      WindowsReplaceString (combase.@)
+ */
+HRESULT WINAPI WindowsReplaceString(HSTRING string, HSTRING stringReplaced,
+                                    HSTRING stringReplaceWith, HSTRING *newString)
+{
+    struct hstring_private *src = impl_from_HSTRING(string);
+    struct hstring_private *needle = impl_from_HSTRING(stringReplaced);
+    struct hstring_private *repl = impl_from_HSTRING(stringReplaceWith);
+    struct hstring_private *dst;
+    const WCHAR *src_buf, *needle_buf, *repl_buf;
+    UINT32 src_len, needle_len, repl_len;
+    UINT32 pos, matches = 0;
+    UINT64 out_len;
+    HRESULT hr;
+
+    TRACE("(%p, %p, %p, %p)\n", string, stringReplaced, stringReplaceWith, newString);
+
+    if (!newString)
+        return E_INVALIDARG;
+    *newString = NULL;
+
+    if (!stringReplaced || !needle->header.length)
+        return E_INVALIDARG;
+    if (!string || !src->header.length)
+        return S_OK;
+
+    src_buf = src->header.str;
+    src_len = src->header.length;
+    needle_buf = needle->header.str;
+    needle_len = needle->header.length;
+    repl_buf = (stringReplaceWith && repl->header.length) ? repl->header.str : empty;
+    repl_len = (stringReplaceWith && repl->header.length) ? repl->header.length : 0;
+
+    pos = 0;
+    while (pos + needle_len <= src_len)
+    {
+        if (!wmemcmp(src_buf + pos, needle_buf, needle_len))
+        {
+            matches++;
+            pos += needle_len;
+        }
+        else
+        {
+            pos++;
+        }
+    }
+
+    if (!matches)
+        return WindowsCreateString(src_buf, src_len, newString);
+
+    out_len = (UINT64)src_len - (UINT64)matches * needle_len + (UINT64)matches * repl_len;
+    if (!out_len)
+        return S_OK;
+
+    hr = alloc_string(out_len, newString);
+    if (FAILED(hr))
+        return hr;
+
+    dst = impl_from_HSTRING(*newString);
+    pos = 0;
+    {
+        UINT32 dst_pos = 0;
+        while (pos < src_len)
+        {
+            if (pos + needle_len <= src_len && !wmemcmp(src_buf + pos, needle_buf, needle_len))
+            {
+                if (repl_len)
+                {
+                    memcpy(dst->buffer + dst_pos, repl_buf, repl_len * sizeof(WCHAR));
+                    dst_pos += repl_len;
+                }
+                pos += needle_len;
+            }
+            else
+            {
+                dst->buffer[dst_pos++] = src_buf[pos++];
+            }
+        }
+        dst->buffer[dst_pos] = 0;
+    }
+
+    return S_OK;
+}
+#endif

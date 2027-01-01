@@ -375,7 +375,7 @@
 @ stdcall WindowsIsStringEmpty(ptr)
 @ stdcall WindowsPreallocateStringBuffer(long ptr ptr)
 @ stdcall WindowsPromoteStringBuffer(ptr ptr)
-@ stub WindowsReplaceString
+@ stdcall WindowsReplaceString(ptr ptr ptr ptr)
 @ stdcall WindowsStringHasEmbeddedNull(ptr ptr)
 @ stdcall WindowsSubstring(ptr long ptr)
 @ stdcall WindowsSubstringWithSpecifiedLength(ptr long long ptr)

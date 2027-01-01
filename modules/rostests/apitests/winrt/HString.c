@@ -43,8 +43,116 @@ TestSizeLimit(
         WindowsDeleteString(String);
 }
 
+
+static void TestWindowsReplaceString(void)
+{
+    HSTRING Src = NULL, Needle = NULL, Repl = NULL, Out;
+    HSTRING TripleA = NULL, DoubleA = NULL, OneB = NULL, NoMatch = NULL;
+    HSTRING WithNul = NULL, NulNeedle = NULL, XRepl = NULL;
+    const WCHAR *Buf;
+    UINT32 Len = 0;
+    HRESULT hr;
+
+    hr = WindowsCreateString(L"foo-bar-foo", 11, &Src);
+    ok_hex(hr, S_OK);
+    hr = WindowsCreateString(L"foo", 3, &Needle);
+    ok_hex(hr, S_OK);
+    hr = WindowsCreateString(L"BAZ!", 4, &Repl);
+    ok_hex(hr, S_OK);
+
+    ok_hex(WindowsReplaceString(Src, Needle, Repl, NULL), E_INVALIDARG);
+
+    Out = (HSTRING)0xdeadbeef;
+    ok_hex(WindowsReplaceString(Src, NULL, Repl, &Out), E_INVALIDARG);
+    ok(Out == NULL, "Out was %p on NULL needle\n", Out);
+
+    Out = (HSTRING)0xdeadbeef;
+    ok_hex(WindowsReplaceString(NULL, NULL, Repl, &Out), E_INVALIDARG);
+    ok(Out == NULL, "Out was %p on NULL both\n", Out);
+
+    Out = (HSTRING)0xdeadbeef;
+    ok_hex(WindowsReplaceString(NULL, Needle, Repl, &Out), S_OK);
+    ok(Out == NULL, "Out was %p on empty haystack\n", Out);
+
+    Out = NULL;
+    ok_hex(WindowsReplaceString(Src, Needle, Repl, &Out), S_OK);
+    ok(Out != NULL, "Multi-replace returned NULL\n");
+    if (Out)
+    {
+        Buf = WindowsGetStringRawBuffer(Out, &Len);
+        ok_int(Len, 13);
+        ok(wcscmp(Buf, L"BAZ!-bar-BAZ!") == 0, "Got %ls\n", Buf);
+        WindowsDeleteString(Out);
+    }
+
+    Out = NULL;
+    ok_hex(WindowsReplaceString(Src, Needle, NULL, &Out), S_OK);
+    ok(Out != NULL, "Delete-match returned NULL\n");
+    if (Out)
+    {
+        Buf = WindowsGetStringRawBuffer(Out, &Len);
+        ok_int(Len, 5);
+        ok(wcscmp(Buf, L"-bar-") == 0, "Got %ls\n", Buf);
+        WindowsDeleteString(Out);
+    }
+
+    WindowsCreateString(L"aaa", 3, &TripleA);
+    WindowsCreateString(L"aa", 2, &DoubleA);
+    WindowsCreateString(L"b", 1, &OneB);
+    Out = NULL;
+    ok_hex(WindowsReplaceString(TripleA, DoubleA, OneB, &Out), S_OK);
+    if (Out)
+    {
+        Buf = WindowsGetStringRawBuffer(Out, &Len);
+        ok_int(Len, 2);
+        ok(wcscmp(Buf, L"ba") == 0, "Overlap got %ls\n", Buf);
+        WindowsDeleteString(Out);
+    }
+
+    Out = (HSTRING)0xdeadbeef;
+    ok_hex(WindowsReplaceString(DoubleA, DoubleA, NULL, &Out), S_OK);
+    ok(Out == NULL, "Delete-all returned non-NULL %p\n", Out);
+
+    WindowsCreateString(L"zzz", 3, &NoMatch);
+    Out = NULL;
+    ok_hex(WindowsReplaceString(Src, NoMatch, Repl, &Out), S_OK);
+    if (Out)
+    {
+        Buf = WindowsGetStringRawBuffer(Out, &Len);
+        ok_int(Len, 11);
+        ok(wcscmp(Buf, L"foo-bar-foo") == 0, "NoMatch got %ls\n", Buf);
+        WindowsDeleteString(Out);
+    }
+
+    /* Embedded NUL support */
+    WindowsCreateString(L"a\0b\0a", 5, &WithNul);
+    WindowsCreateString(L"\0", 1, &NulNeedle);
+    WindowsCreateString(L"X", 1, &XRepl);
+    Out = NULL;
+    ok_hex(WindowsReplaceString(WithNul, NulNeedle, XRepl, &Out), S_OK);
+    if (Out)
+    {
+        Buf = WindowsGetStringRawBuffer(Out, &Len);
+        ok_int(Len, 5);
+        ok(wcscmp(Buf, L"aXbXa") == 0, "Embedded NUL got %ls\n", Buf);
+        WindowsDeleteString(Out);
+    }
+
+    WindowsDeleteString(WithNul);
+    WindowsDeleteString(NulNeedle);
+    WindowsDeleteString(XRepl);
+    WindowsDeleteString(NoMatch);
+    WindowsDeleteString(TripleA);
+    WindowsDeleteString(DoubleA);
+    WindowsDeleteString(OneB);
+    WindowsDeleteString(Src);
+    WindowsDeleteString(Needle);
+    WindowsDeleteString(Repl);
+}
+
 START_TEST(HString)
 {
+    TestWindowsReplaceString();
     static const WCHAR Text[] = L"winget";
     SHARED_HSTRING_HEADER *Shared;
     HSTRING String = NULL, Copy = NULL;
