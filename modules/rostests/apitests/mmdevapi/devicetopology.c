@@ -992,6 +992,36 @@ static void TestEndpoint(IMMDevice *Endpoint)
         ok_hr(hr, S_OK);
         if (SUCCEEDED(hr) && ToTopology)
         {
+            IPartsList *Path = NULL;
+            IPart *EpPart = NULL;
+            UINT PathCount = 0;
+
+            hr = IDeviceTopology_GetSignalPath(ToTopology, NULL, ToPart, FALSE, &Path);
+            ok_hr(hr, E_POINTER);
+            hr = IDeviceTopology_GetSignalPath(ToTopology, ToPart, NULL, FALSE, &Path);
+            ok_hr(hr, E_POINTER);
+            hr = IDeviceTopology_GetSignalPath(ToTopology, ToPart, ToPart, FALSE, NULL);
+            ok_hr(hr, E_POINTER);
+
+            hr = IDeviceTopology_GetSignalPath(ToTopology, ToPart, ToPart, FALSE, &Path);
+            ok_hr(hr, S_OK);
+            if (SUCCEEDED(hr) && Path)
+            {
+                hr = IPartsList_GetCount(Path, &PathCount);
+                ok_hr(hr, S_OK);
+                ok_int(PathCount, 1);
+                IPartsList_Release(Path);
+            }
+
+            if (SUCCEEDED(IConnector_QueryInterface(Conn, &IID_IPart, (void **)&EpPart)))
+            {
+                Path = NULL;
+                hr = IDeviceTopology_GetSignalPath(ToTopology, EpPart, ToPart, FALSE, &Path);
+                ok_hr(hr, E_NOTFOUND);
+                ok(Path == NULL, "Cross-topology path %p\n", Path);
+                IPart_Release(EpPart);
+            }
+
             TestFilter(ToTopology, PeerId, &Visited);
             IDeviceTopology_Release(ToTopology);
         }

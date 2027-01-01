@@ -30,6 +30,7 @@
 
 #include "endpoint.h"
 #include "activate.h"
+#include "signalpath_core.h"
 
 WINE_DEFAULT_DEBUG_CHANNEL(mmdevapi);
 
@@ -50,6 +51,8 @@ static const GUID speaker_type = {STATIC_KSNODETYPE_SPEAKER};
 static const GUID microphone_type = {STATIC_KSNODETYPE_MICROPHONE};
 static const GUID line_connector_type = {STATIC_KSNODETYPE_LINE_CONNECTOR};
 static const GUID spdif_type = {STATIC_KSNODETYPE_SPDIF_INTERFACE};
+static const GUID sum_node_type = {STATIC_KSNODETYPE_SUM};
+static const GUID mux_node_type = {STATIC_KSNODETYPE_MUX};
 
 struct filter_pin
 {
@@ -833,14 +836,98 @@ static HRESULT WINAPI topology_GetSignalPath(IDeviceTopology *iface, IPart *from
                                              BOOL reject_mixed, IPartsList **parts)
 {
     struct topology *This = impl_from_IDeviceTopology(iface);
+    struct part *from_part, *to_part;
+    MMDEVAPI_SP_EDGE *edges = NULL;
+    uint8_t *mixed = NULL;
+    uint32_t *path_ids = NULL;
+    uint32_t path_count = 0;
+    struct parts_list *list = NULL;
+    UINT pin_count, i;
+    int rc;
+    HRESULT hr = S_OK;
 
-    FIXME("(%p)->(%p, %p, %d, %p) - stub\n", This, from, to, reject_mixed, parts);
+    TRACE("(%p)->(%p, %p, %d, %p)\n", This, from, to, reject_mixed, parts);
 
+    if (parts)
+        *parts = NULL;
     if (!from || !to || !parts)
         return E_POINTER;
-    *parts = NULL;
-    /* TODO: walk the part links between the two parts */
-    return E_NOTIMPL;
+
+    if (from->lpVtbl != &part_vtbl || to->lpVtbl != &part_vtbl)
+        return E_NOTFOUND;
+    from_part = impl_from_IPart(from);
+    to_part = impl_from_IPart(to);
+    if (from_part->topology != This || to_part->topology != This)
+        return E_NOTFOUND;
+
+    pin_count = topology_connector_count(This);
+    if (This->node_count)
+    {
+        mixed = calloc(This->node_count, sizeof(*mixed));
+        if (!mixed)
+            return E_OUTOFMEMORY;
+        for (i = 0; i < This->node_count; ++i)
+        {
+            if (IsEqualGUID(&This->nodes[i].type, &sum_node_type) ||
+                IsEqualGUID(&This->nodes[i].type, &mux_node_type))
+                mixed[i] = 1;
+        }
+    }
+    if (This->connection_count)
+    {
+        edges = malloc(This->connection_count * sizeof(*edges));
+        if (!edges)
+        {
+            free(mixed);
+            return E_OUTOFMEMORY;
+        }
+        for (i = 0; i < This->connection_count; ++i)
+        {
+            edges[i].FromNode = This->connections[i].FromNode;
+            edges[i].FromNodePin = This->connections[i].FromNodePin;
+            edges[i].ToNode = This->connections[i].ToNode;
+            edges[i].ToNodePin = This->connections[i].ToNodePin;
+        }
+    }
+
+    rc = mmdevapi_find_signal_path(pin_count, This->node_count, mixed, edges, This->connection_count,
+                                   from_part->local_id, to_part->local_id, reject_mixed ? 1 : 0,
+                                   &path_ids, &path_count);
+    free(edges);
+    free(mixed);
+    if (rc == MMDEVAPI_SP_OUT_OF_MEMORY)
+        return E_OUTOFMEMORY;
+    if (rc != MMDEVAPI_SP_OK || !path_count)
+    {
+        free(path_ids);
+        return E_NOTFOUND;
+    }
+
+    list = malloc(offsetof(struct parts_list, parts[path_count]));
+    if (!list)
+    {
+        free(path_ids);
+        return E_OUTOFMEMORY;
+    }
+    list->IPartsList_iface.lpVtbl = &parts_list_vtbl;
+    list->ref = 1;
+    list->count = 0;
+
+    for (i = 0; i < path_count; ++i)
+    {
+        hr = part_create(This, path_ids[i], &list->parts[i]);
+        if (FAILED(hr))
+        {
+            IPartsList_Release(&list->IPartsList_iface);
+            free(path_ids);
+            return hr;
+        }
+        list->count = i + 1;
+    }
+
+    free(path_ids);
+    *parts = &list->IPartsList_iface;
+    return S_OK;
 }
 
 static const IDeviceTopologyVtbl topology_vtbl =
