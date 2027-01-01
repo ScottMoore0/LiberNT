@@ -1,0 +1,12 @@
+/*
+ * PROJECT:     LiberNT Realtek PCIe 2.5GbE/GbE NDIS 6.20 Miniport
+ * LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
+ * PURPOSE:     RTL8125/RTL8126/RTL8168 version resource
+ * COPYRIGHT:   Copyright 2026 LiberNT
+ */
+
+#define REACTOS_VERSION_DLL
+#define REACTOS_STR_FILE_DESCRIPTION  "Realtek PCIe 2.5GbE/GbE NDIS 6.20 Miniport Driver"
+#define REACTOS_STR_INTERNAL_NAME     "r8125"
+#define REACTOS_STR_ORIGINAL_FILENAME "r8125.sys"
+#include <libernt/version.rc>
