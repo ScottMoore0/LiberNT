@@ -59,12 +59,52 @@ typedef struct _WX_TLV
     BOOLEAN Failed;
 } WX_TLV;
 
+#define WX_MAX_POWER_OFFLOADS 16
+#define WX_MAX_WAKE_SOURCES   16
+
+typedef struct _WX_POWER_OFFLOAD
+{
+    LIST_ENTRY Link;
+    NETADAPTER Adapter;
+    WIFI_POWER_OFFLOAD_TYPE Type;
+    union
+    {
+        WIFI_POWER_OFFLOAD_80211RSNREKEY_PARAMETERS RsnRekey;
+        WIFI_POWER_OFFLOAD_ACTION_FRAME_WAKE_PATTERN_PARAMETERS ActionFrame;
+    } Params;
+} WX_POWER_OFFLOAD;
+
+typedef struct _WX_WAKE_SOURCE
+{
+    LIST_ENTRY Link;
+    NETADAPTER Adapter;
+    WIFI_WAKE_SOURCE_TYPE Type;
+} WX_WAKE_SOURCE;
+
+typedef struct _WIFIDIRECT_DEVICE_INIT
+{
+    WDFDEVICE ParentDevice;
+    ULONG PortId;
+} WIFIDIRECT_DEVICE_INIT_INTERNAL;
+
+typedef struct _WX_DIRECT_DEVICE
+{
+    WDFDEVICE ParentDevice;
+    ULONG PortId;
+    BOOLEAN Initialized;
+} WX_DIRECT_DEVICE;
+
+WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(WX_DIRECT_DEVICE, WxGetDirectDevice);
+
 typedef struct _WX_DEVICE
 {
     WDFDEVICE Device;
     WIFI_DEVICE_CONFIG Config;
     WIFI_DEVICE_CAPABILITIES DeviceCapabilities;
     WIFI_WIFIDIRECT_CAPABILITIES WifiDirectCapabilities;
+    PDOT11_AUTH_CIPHER_PAIR WifiDirectUnicastCopy;
+    PDOT11_AUTH_CIPHER_PAIR WifiDirectMulticastCopy;
+    WDI_MAC_ADDRESS *WifiDirectInterfaceAddressesCopy;
     WX_TLV StationTlv;
     WX_TLV BandTlv;
     WX_TLV PhyTlv;
@@ -75,9 +115,14 @@ typedef struct _WX_DEVICE
     NETADAPTER_INIT *CreatingAdapterInit;
     WIFI_ADAPTER_TYPE CreatingAdapterType;
     NETADAPTER StationAdapter;
+    volatile LONG NextPortId;
     volatile LONG NextTransactionId;
     KSPIN_LOCK TaskLock;
     LIST_ENTRY Tasks;
+    LIST_ENTRY PowerOffloads;
+    ULONG PowerOffloadCount;
+    LIST_ENTRY WakeSources;
+    ULONG WakeSourceCount;
 } WX_DEVICE;
 
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(WX_DEVICE, WxGetDevice);
@@ -87,6 +132,9 @@ typedef struct _WX_ADAPTER
     WDFDEVICE Device;
     ULONG PortId;
     WIFI_ADAPTER_TYPE Type;
+    WIFI_ADAPTER_POWER_OFFLOAD_RSN_REKEY_CAPABILITIES RsnRekeyCapabilities;
+    WIFI_ADAPTER_WAKE_CAPABILITIES WakeCapabilities;
+    WIFI_WAKE_REASON_TYPE LastWakeReason;
 } WX_ADAPTER;
 
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(WX_ADAPTER, WxGetAdapter);
@@ -107,6 +155,8 @@ typedef struct _WX_REQUEST
     UINT BytesNeeded;
     NTSTATUS Status;
     UINT BytesWritten;
+    volatile LONG Completed;
+    volatile LONG TimedOut;
     PNDIS_OID_REQUEST EngineCommand;
     struct _WX_DEVICE *Dev;
     KEVENT Done;
@@ -360,9 +410,10 @@ WxSendCommand(
     Dev->Config.SendCommand(Dev->Device, (WIFIREQUEST)Object);
 
     Timeout.QuadPart = -(LONGLONG)WX_COMMAND_TIMEOUT_MS * 10000;
+    BOOLEAN CommandTimedOut = FALSE;
     if (KeWaitForSingleObject(&Request->Done, Executive, KernelMode, FALSE, &Timeout) == STATUS_TIMEOUT)
     {
-        /* FIXME: an abandoned command keeps its request object until the client completes it */
+        CommandTimedOut = TRUE;
         DbgPrint("WifiCx: command %u (transaction %u) did not complete\n", MessageId, Header->TransactionId);
         Status = STATUS_IO_TIMEOUT;
     }
@@ -394,7 +445,9 @@ WxSendCommand(
         KeReleaseSpinLock(&Dev->TaskLock, OldIrql);
     }
 
-    if (Status != STATUS_IO_TIMEOUT || KeReadStateEvent(&Request->Done))
+    if (!CommandTimedOut || InterlockedExchange(&Request->TimedOut, 1) != 0 ||
+        InterlockedCompareExchange(&Request->Completed, 0, 0) != 0 ||
+        KeReadStateEvent(&Request->Done))
     {
         ExFreePoolWithTag(Buffer, WX_TAG);
         WdfObjectDelete(Object);
@@ -647,6 +700,60 @@ WxAdapterCleanup(
 
 static
 VOID
+WxFreeWifiDirectCopies(
+    _Inout_ WX_DEVICE *Dev)
+{
+    if (Dev->WifiDirectUnicastCopy != NULL)
+    {
+        ExFreePoolWithTag(Dev->WifiDirectUnicastCopy, WX_TAG);
+        Dev->WifiDirectUnicastCopy = NULL;
+    }
+    if (Dev->WifiDirectMulticastCopy != NULL)
+    {
+        ExFreePoolWithTag(Dev->WifiDirectMulticastCopy, WX_TAG);
+        Dev->WifiDirectMulticastCopy = NULL;
+    }
+    if (Dev->WifiDirectInterfaceAddressesCopy != NULL)
+    {
+        ExFreePoolWithTag(Dev->WifiDirectInterfaceAddressesCopy, WX_TAG);
+        Dev->WifiDirectInterfaceAddressesCopy = NULL;
+    }
+    Dev->WifiDirectCapabilities.UnicastAlgorithms = NULL;
+    Dev->WifiDirectCapabilities.NumSupportedUnicastAlgorithms = 0;
+    Dev->WifiDirectCapabilities.MulticastDataAlgorithms = NULL;
+    Dev->WifiDirectCapabilities.NumSupportedMulticastDataAlgorithms = 0;
+    Dev->WifiDirectCapabilities.InterfaceAddressList = NULL;
+    Dev->WifiDirectCapabilities.NumInterfaceAddresses = 0;
+}
+
+static
+VOID
+WxFreePowerAndWakeLists(
+    _Inout_ WX_DEVICE *Dev)
+{
+    if (Dev->PowerOffloads.Flink != NULL)
+    {
+        while (!IsListEmpty(&Dev->PowerOffloads))
+        {
+            PLIST_ENTRY Entry = RemoveHeadList(&Dev->PowerOffloads);
+            ExFreePoolWithTag(CONTAINING_RECORD(Entry, WX_POWER_OFFLOAD, Link), WX_TAG);
+        }
+    }
+    Dev->PowerOffloadCount = 0;
+
+    if (Dev->WakeSources.Flink != NULL)
+    {
+        while (!IsListEmpty(&Dev->WakeSources))
+        {
+            PLIST_ENTRY Entry = RemoveHeadList(&Dev->WakeSources);
+            ExFreePoolWithTag(CONTAINING_RECORD(Entry, WX_WAKE_SOURCE, Link), WX_TAG);
+        }
+    }
+    Dev->WakeSourceCount = 0;
+}
+
+static
+VOID
 WxDeviceCleanup(
     _In_ WDFOBJECT Object)
 {
@@ -655,6 +762,8 @@ WxDeviceCleanup(
     if (Dev == NULL)
         return;
     WxDestroyEngine(Dev);
+    WxFreeWifiDirectCopies(Dev);
+    WxFreePowerAndWakeLists(Dev);
     WxTlvFree(&Dev->StationTlv);
     WxTlvFree(&Dev->BandTlv);
     WxTlvFree(&Dev->PhyTlv);
@@ -872,9 +981,78 @@ WxDeviceSetWiFiDirectCapabilities(
     _In_ WDFDEVICE Device,
     _In_ CONST WIFI_WIFIDIRECT_CAPABILITIES *Capabilities)
 {
+    WX_DEVICE *Dev = WxTryGetDevice(Device);
+    PDOT11_AUTH_CIPHER_PAIR UnicastCopy = NULL;
+    PDOT11_AUTH_CIPHER_PAIR MulticastCopy = NULL;
+    WDI_MAC_ADDRESS *AddressCopy = NULL;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    /* TODO: deep-copy the arrays the Wi-Fi Direct capabilities point to */
-    WX_STORE_CAPABILITIES(WifiDirectCapabilities, Capabilities);
+
+    if (Dev == NULL || Capabilities == NULL)
+        return STATUS_INVALID_PARAMETER;
+
+    if ((Capabilities->NumSupportedUnicastAlgorithms != 0 && Capabilities->UnicastAlgorithms == NULL) ||
+        (Capabilities->NumSupportedMulticastDataAlgorithms != 0 && Capabilities->MulticastDataAlgorithms == NULL) ||
+        (Capabilities->NumInterfaceAddresses != 0 && Capabilities->InterfaceAddressList == NULL))
+    {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    if (Capabilities->NumSupportedUnicastAlgorithms > 1024 ||
+        Capabilities->NumSupportedMulticastDataAlgorithms > 1024 ||
+        Capabilities->NumInterfaceAddresses > 64)
+    {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    if (Capabilities->NumSupportedUnicastAlgorithms != 0)
+    {
+        SIZE_T Bytes = Capabilities->NumSupportedUnicastAlgorithms * sizeof(DOT11_AUTH_CIPHER_PAIR);
+        UnicastCopy = (PDOT11_AUTH_CIPHER_PAIR)ExAllocatePoolZero(NonPagedPoolNx, Bytes, WX_TAG);
+        if (UnicastCopy == NULL)
+            return STATUS_INSUFFICIENT_RESOURCES;
+        RtlCopyMemory(UnicastCopy, Capabilities->UnicastAlgorithms, Bytes);
+    }
+
+    if (Capabilities->NumSupportedMulticastDataAlgorithms != 0)
+    {
+        SIZE_T Bytes = Capabilities->NumSupportedMulticastDataAlgorithms * sizeof(DOT11_AUTH_CIPHER_PAIR);
+        MulticastCopy = (PDOT11_AUTH_CIPHER_PAIR)ExAllocatePoolZero(NonPagedPoolNx, Bytes, WX_TAG);
+        if (MulticastCopy == NULL)
+        {
+            if (UnicastCopy != NULL)
+                ExFreePoolWithTag(UnicastCopy, WX_TAG);
+            return STATUS_INSUFFICIENT_RESOURCES;
+        }
+        RtlCopyMemory(MulticastCopy, Capabilities->MulticastDataAlgorithms, Bytes);
+    }
+
+    if (Capabilities->NumInterfaceAddresses != 0)
+    {
+        SIZE_T Bytes = Capabilities->NumInterfaceAddresses * sizeof(WDI_MAC_ADDRESS);
+        AddressCopy = (WDI_MAC_ADDRESS *)ExAllocatePoolZero(NonPagedPoolNx, Bytes, WX_TAG);
+        if (AddressCopy == NULL)
+        {
+            if (UnicastCopy != NULL)
+                ExFreePoolWithTag(UnicastCopy, WX_TAG);
+            if (MulticastCopy != NULL)
+                ExFreePoolWithTag(MulticastCopy, WX_TAG);
+            return STATUS_INSUFFICIENT_RESOURCES;
+        }
+        RtlCopyMemory(AddressCopy, Capabilities->InterfaceAddressList, Bytes);
+    }
+
+    WxFreeWifiDirectCopies(Dev);
+    RtlZeroMemory(&Dev->WifiDirectCapabilities, sizeof(Dev->WifiDirectCapabilities));
+    RtlCopyMemory(&Dev->WifiDirectCapabilities, Capabilities,
+                  min(Capabilities->Size, (ULONG)sizeof(Dev->WifiDirectCapabilities)));
+    Dev->WifiDirectUnicastCopy = UnicastCopy;
+    Dev->WifiDirectMulticastCopy = MulticastCopy;
+    Dev->WifiDirectInterfaceAddressesCopy = AddressCopy;
+    Dev->WifiDirectCapabilities.UnicastAlgorithms = UnicastCopy;
+    Dev->WifiDirectCapabilities.MulticastDataAlgorithms = MulticastCopy;
+    Dev->WifiDirectCapabilities.InterfaceAddressList = AddressCopy;
+    return STATUS_SUCCESS;
 }
 
 static
@@ -974,6 +1152,9 @@ WxDeviceInitialize(
     RtlCopyMemory(&Dev->Config, Config, sizeof(WIFI_DEVICE_CONFIG));
     KeInitializeSpinLock(&Dev->TaskLock);
     InitializeListHead(&Dev->Tasks);
+    InitializeListHead(&Dev->PowerOffloads);
+    InitializeListHead(&Dev->WakeSources);
+    Dev->NextPortId = WX_DEFAULT_PORT_ID;
     ExInitializeFastMutex(&Dev->EngineMutex);
     ExInitializeRundownProtection(&Dev->EngineRundown);
     ExWaitForRundownProtectionRelease(&Dev->EngineRundown);
@@ -1071,10 +1252,15 @@ WxAdapterInitialize(
 
     Context->Device = Dev->Device;
     Context->Type = Dev->CreatingAdapterType;
-    /* FIXME: the default station port number is assumed to be 0 */
-    Context->PortId = WX_DEFAULT_PORT_ID;
-    if (Context->Type == WIFI_ADAPTER_EXTENSIBLE_STATION)
+    if (Context->Type == WIFI_ADAPTER_EXTENSIBLE_STATION && Dev->StationAdapter == NULL)
+    {
+        Context->PortId = WX_DEFAULT_PORT_ID;
         Dev->StationAdapter = Adapter;
+    }
+    else
+    {
+        Context->PortId = (ULONG)InterlockedIncrement(&Dev->NextPortId);
+    }
     return STATUS_SUCCESS;
 }
 
@@ -1140,7 +1326,13 @@ WxRequestComplete(
     {
         Context->Status = NtStatus;
         Context->BytesWritten = BytesWritten;
+        InterlockedExchange(&Context->Completed, 1);
         KeSetEvent(&Context->Done, IO_NO_INCREMENT, FALSE);
+        if (InterlockedCompareExchange(&Context->TimedOut, 0, 0) != 0)
+        {
+            ExFreePoolWithTag(Context->Buffer, WX_TAG);
+            WdfObjectDelete((WDFOBJECT)Request);
+        }
         return;
     }
 
@@ -1166,10 +1358,23 @@ WxAdapterPowerOffloadSetRsnRekeyCapabilities(
     _In_ NETADAPTER Adapter,
     _In_ CONST WIFI_ADAPTER_POWER_OFFLOAD_RSN_REKEY_CAPABILITIES *Capabilities)
 {
+    WX_ADAPTER *Context;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(Adapter);
-    UNREFERENCED_PARAMETER(Capabilities);
-    /* TODO: RSN rekey power offload capabilities */
+
+    if (Adapter == NULL || Capabilities == NULL ||
+        Capabilities->Size < sizeof(WIFI_ADAPTER_POWER_OFFLOAD_RSN_REKEY_CAPABILITIES))
+    {
+        return;
+    }
+
+    Context = WxGetAdapter(Adapter);
+    if (Context == NULL)
+        return;
+
+    RtlZeroMemory(&Context->RsnRekeyCapabilities, sizeof(Context->RsnRekeyCapabilities));
+    RtlCopyMemory(&Context->RsnRekeyCapabilities, Capabilities,
+                  min(Capabilities->Size, (ULONG)sizeof(Context->RsnRekeyCapabilities)));
 }
 
 static
@@ -1180,10 +1385,23 @@ WxAdapterSetWakeCapabilities(
     _In_ NETADAPTER Adapter,
     _In_ CONST WIFI_ADAPTER_WAKE_CAPABILITIES *Capabilities)
 {
+    WX_ADAPTER *Context;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(Adapter);
-    UNREFERENCED_PARAMETER(Capabilities);
-    /* TODO: Wi-Fi wake capabilities */
+
+    if (Adapter == NULL || Capabilities == NULL ||
+        Capabilities->Size < sizeof(WIFI_ADAPTER_WAKE_CAPABILITIES))
+    {
+        return;
+    }
+
+    Context = WxGetAdapter(Adapter);
+    if (Context == NULL)
+        return;
+
+    RtlZeroMemory(&Context->WakeCapabilities, sizeof(Context->WakeCapabilities));
+    RtlCopyMemory(&Context->WakeCapabilities, Capabilities,
+                  min(Capabilities->Size, (ULONG)sizeof(Context->WakeCapabilities)));
 }
 
 static
@@ -1194,10 +1412,16 @@ WxAdapterReportWakeReason(
     _In_ NETADAPTER Adapter,
     _In_ WIFI_WAKE_REASON_TYPE Reason)
 {
+    WX_ADAPTER *Context;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(Adapter);
-    UNREFERENCED_PARAMETER(Reason);
-    /* TODO: Wi-Fi wake reasons */
+
+    if (Adapter == NULL)
+        return;
+
+    Context = WxGetAdapter(Adapter);
+    if (Context != NULL)
+        Context->LastWakeReason = Reason;
 }
 
 static
@@ -1209,12 +1433,52 @@ WxDirectDeviceCreate(
     _In_opt_ WDF_OBJECT_ATTRIBUTES *WifiDirectDeviceAttributes,
     _Out_ WIFIDIRECTDEVICE *WifiDirectDevice)
 {
+    WIFIDIRECT_DEVICE_INIT_INTERNAL *Init = (WIFIDIRECT_DEVICE_INIT_INTERNAL *)WifiDirectDeviceInit;
+    WDF_OBJECT_ATTRIBUTES LocalAttributes;
+    WX_DIRECT_DEVICE *Direct;
+    WX_DEVICE *Dev;
+    WDFOBJECT Object;
+    NTSTATUS Status;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(WifiDirectDeviceInit);
-    UNREFERENCED_PARAMETER(WifiDirectDeviceAttributes);
+
+    if (WifiDirectDevice == NULL)
+        return STATUS_INVALID_PARAMETER;
     *WifiDirectDevice = NULL;
-    /* TODO: Wi-Fi Direct devices */
-    return STATUS_NOT_SUPPORTED;
+
+    if (Init == NULL || Init->ParentDevice == NULL)
+        return STATUS_INVALID_PARAMETER;
+
+    Dev = WxTryGetDevice(Init->ParentDevice);
+    if (Dev == NULL)
+        return STATUS_INVALID_DEVICE_STATE;
+
+    WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&LocalAttributes, WX_DIRECT_DEVICE);
+    LocalAttributes.ParentObject = Init->ParentDevice;
+    if (WifiDirectDeviceAttributes != NULL && WifiDirectDeviceAttributes->ParentObject != NULL)
+        LocalAttributes.ParentObject = WifiDirectDeviceAttributes->ParentObject;
+
+    Status = WdfObjectCreate(&LocalAttributes, &Object);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    if (WifiDirectDeviceAttributes != NULL && WifiDirectDeviceAttributes->ContextTypeInfo != NULL)
+    {
+        Status = WdfObjectAllocateContext(Object, WifiDirectDeviceAttributes, NULL);
+        if (!NT_SUCCESS(Status))
+        {
+            WdfObjectDelete(Object);
+            return Status;
+        }
+    }
+
+    Direct = WxGetDirectDevice(Object);
+    Direct->ParentDevice = Init->ParentDevice;
+    Direct->PortId = Init->PortId != 0 ? Init->PortId : (ULONG)InterlockedIncrement(&Dev->NextPortId);
+    Direct->Initialized = FALSE;
+
+    *WifiDirectDevice = (WIFIDIRECTDEVICE)Object;
+    return STATUS_SUCCESS;
 }
 
 static
@@ -1224,10 +1488,19 @@ WxDirectDeviceInitialize(
     _In_ PWIFI_DRIVER_GLOBALS DriverGlobals,
     _In_ WIFIDIRECTDEVICE WifiDirectDevice)
 {
+    WX_DIRECT_DEVICE *Direct;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(WifiDirectDevice);
-    /* TODO: Wi-Fi Direct devices */
-    return STATUS_NOT_SUPPORTED;
+
+    if (WifiDirectDevice == NULL)
+        return STATUS_INVALID_PARAMETER;
+
+    Direct = WxGetDirectDevice((WDFOBJECT)WifiDirectDevice);
+    if (Direct == NULL || Direct->ParentDevice == NULL)
+        return STATUS_INVALID_DEVICE_STATE;
+
+    Direct->Initialized = TRUE;
+    return STATUS_SUCCESS;
 }
 
 static
@@ -1274,10 +1547,15 @@ WxDirectDeviceGetPortId(
     _In_ PWIFI_DRIVER_GLOBALS DriverGlobals,
     _In_ WIFIDIRECTDEVICE WifiDirectDevice)
 {
+    WX_DIRECT_DEVICE *Direct;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(WifiDirectDevice);
-    /* TODO: Wi-Fi Direct devices */
-    return 0;
+
+    if (WifiDirectDevice == NULL)
+        return 0;
+
+    Direct = WxGetDirectDevice((WDFOBJECT)WifiDirectDevice);
+    return Direct ? Direct->PortId : 0;
 }
 
 static
@@ -1364,10 +1642,11 @@ WxPowerOffloadGetType(
     _In_ PWIFI_DRIVER_GLOBALS DriverGlobals,
     _In_ WIFIPOWEROFFLOAD WifiPowerOffload)
 {
+    const WX_POWER_OFFLOAD *Offload = (const WX_POWER_OFFLOAD *)WifiPowerOffload;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(WifiPowerOffload);
-    /* TODO: Wi-Fi power offloads */
-    return (WIFI_POWER_OFFLOAD_TYPE)0;
+
+    return Offload ? Offload->Type : (WIFI_POWER_OFFLOAD_TYPE)0;
 }
 
 static
@@ -1377,10 +1656,11 @@ WxPowerOffloadGetAdapter(
     _In_ PWIFI_DRIVER_GLOBALS DriverGlobals,
     _In_ WIFIPOWEROFFLOAD WifiPowerOffload)
 {
+    const WX_POWER_OFFLOAD *Offload = (const WX_POWER_OFFLOAD *)WifiPowerOffload;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(WifiPowerOffload);
-    /* TODO: Wi-Fi power offloads */
-    return NULL;
+
+    return Offload ? Offload->Adapter : NULL;
 }
 
 static
@@ -1391,10 +1671,19 @@ WxPowerOffloadGet80211RSNRekeyParameters(
     _In_ WIFIPOWEROFFLOAD WifiPowerOffload,
     _Inout_ WIFI_POWER_OFFLOAD_80211RSNREKEY_PARAMETERS *Parameters)
 {
+    const WX_POWER_OFFLOAD *Offload = (const WX_POWER_OFFLOAD *)WifiPowerOffload;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(WifiPowerOffload);
-    UNREFERENCED_PARAMETER(Parameters);
-    /* TODO: Wi-Fi power offloads */
+
+    if (Offload == NULL || Parameters == NULL ||
+        Offload->Type != WifiPowerOffloadType80211RsnRekey ||
+        Parameters->Size < sizeof(WIFI_POWER_OFFLOAD_80211RSNREKEY_PARAMETERS))
+    {
+        return;
+    }
+
+    RtlCopyMemory(Parameters, &Offload->Params.RsnRekey,
+                  min(Parameters->Size, (ULONG)sizeof(Offload->Params.RsnRekey)));
 }
 
 static
@@ -1405,10 +1694,19 @@ WxDeviceGetPowerOffloadList(
     _In_ WDFDEVICE Device,
     _Inout_ WIFI_POWER_OFFLOAD_LIST *List)
 {
+    WX_DEVICE *Dev = WxTryGetDevice(Device);
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(Device);
-    UNREFERENCED_PARAMETER(List);
-    /* TODO: Wi-Fi power offloads */
+
+    if (List == NULL || List->Size < sizeof(WIFI_POWER_OFFLOAD_LIST))
+        return;
+
+    RtlZeroMemory(List->Reserved, sizeof(List->Reserved));
+    if (Dev != NULL)
+    {
+        List->Reserved[0] = Dev;
+        List->Reserved[1] = (void *)(ULONG_PTR)Dev->PowerOffloadCount;
+    }
 }
 
 static
@@ -1418,10 +1716,15 @@ WxPowerOffloadListGetCount(
     _In_ PWIFI_DRIVER_GLOBALS DriverGlobals,
     _In_ CONST WIFI_POWER_OFFLOAD_LIST *List)
 {
+    WX_DEVICE *Dev;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(List);
-    /* TODO: Wi-Fi power offloads */
-    return 0;
+
+    if (List == NULL || List->Reserved[0] == NULL)
+        return 0;
+
+    Dev = (WX_DEVICE *)List->Reserved[0];
+    return (SIZE_T)Dev->PowerOffloadCount;
 }
 
 static
@@ -1432,10 +1735,25 @@ WxPowerOffloadListGetElement(
     _In_ CONST WIFI_POWER_OFFLOAD_LIST *List,
     _In_ SIZE_T Index)
 {
+    WX_DEVICE *Dev;
+    PLIST_ENTRY Entry;
+    SIZE_T Current = 0;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(List);
-    UNREFERENCED_PARAMETER(Index);
-    /* TODO: Wi-Fi power offloads */
+
+    if (List == NULL || List->Reserved[0] == NULL)
+        return NULL;
+
+    Dev = (WX_DEVICE *)List->Reserved[0];
+    if (Dev->PowerOffloads.Flink == NULL || Index >= Dev->PowerOffloadCount)
+        return NULL;
+
+    for (Entry = Dev->PowerOffloads.Flink; Entry != &Dev->PowerOffloads; Entry = Entry->Flink)
+    {
+        if (Current == Index)
+            return (WIFIPOWEROFFLOAD)CONTAINING_RECORD(Entry, WX_POWER_OFFLOAD, Link);
+        Current++;
+    }
     return NULL;
 }
 
@@ -1446,10 +1764,11 @@ WxWakeSourceGetType(
     _In_ PWIFI_DRIVER_GLOBALS DriverGlobals,
     _In_ WIFIWAKESOURCE WakeSource)
 {
+    const WX_WAKE_SOURCE *Source = (const WX_WAKE_SOURCE *)WakeSource;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(WakeSource);
-    /* TODO: Wi-Fi wake sources */
-    return (WIFI_WAKE_SOURCE_TYPE)0;
+
+    return Source ? Source->Type : (WIFI_WAKE_SOURCE_TYPE)0;
 }
 
 static
@@ -1459,10 +1778,11 @@ WxWakeSourceGetAdapter(
     _In_ PWIFI_DRIVER_GLOBALS DriverGlobals,
     _In_ WIFIWAKESOURCE WakeSource)
 {
+    const WX_WAKE_SOURCE *Source = (const WX_WAKE_SOURCE *)WakeSource;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(WakeSource);
-    /* TODO: Wi-Fi wake sources */
-    return NULL;
+
+    return Source ? Source->Adapter : NULL;
 }
 
 static
@@ -1473,10 +1793,19 @@ WxDeviceGetWakeSourceList(
     _In_ WDFDEVICE Device,
     _Inout_ WIFI_WAKE_SOURCE_LIST *List)
 {
+    WX_DEVICE *Dev = WxTryGetDevice(Device);
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(Device);
-    UNREFERENCED_PARAMETER(List);
-    /* TODO: Wi-Fi wake sources */
+
+    if (List == NULL || List->Size < sizeof(WIFI_WAKE_SOURCE_LIST))
+        return;
+
+    RtlZeroMemory(List->Reserved, sizeof(List->Reserved));
+    if (Dev != NULL)
+    {
+        List->Reserved[0] = Dev;
+        List->Reserved[1] = (void *)(ULONG_PTR)Dev->WakeSourceCount;
+    }
 }
 
 static
@@ -1486,10 +1815,15 @@ WxWakeSourceListGetCount(
     _In_ PWIFI_DRIVER_GLOBALS DriverGlobals,
     _In_ CONST WIFI_WAKE_SOURCE_LIST *List)
 {
+    WX_DEVICE *Dev;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(List);
-    /* TODO: Wi-Fi wake sources */
-    return 0;
+
+    if (List == NULL || List->Reserved[0] == NULL)
+        return 0;
+
+    Dev = (WX_DEVICE *)List->Reserved[0];
+    return (SIZE_T)Dev->WakeSourceCount;
 }
 
 static
@@ -1500,10 +1834,25 @@ WxWakeSourceListGetElement(
     _In_ CONST WIFI_WAKE_SOURCE_LIST *List,
     _In_ SIZE_T Index)
 {
+    WX_DEVICE *Dev;
+    PLIST_ENTRY Entry;
+    SIZE_T Current = 0;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(List);
-    UNREFERENCED_PARAMETER(Index);
-    /* TODO: Wi-Fi wake sources */
+
+    if (List == NULL || List->Reserved[0] == NULL)
+        return NULL;
+
+    Dev = (WX_DEVICE *)List->Reserved[0];
+    if (Dev->WakeSources.Flink == NULL || Index >= Dev->WakeSourceCount)
+        return NULL;
+
+    for (Entry = Dev->WakeSources.Flink; Entry != &Dev->WakeSources; Entry = Entry->Flink)
+    {
+        if (Current == Index)
+            return (WIFIWAKESOURCE)CONTAINING_RECORD(Entry, WX_WAKE_SOURCE, Link);
+        Current++;
+    }
     return NULL;
 }
 
@@ -1515,10 +1864,19 @@ WxPowerOffloadGetActionFrameWakePatternParameters(
     _In_ WIFIPOWEROFFLOAD WifiPowerOffload,
     _Inout_ WIFI_POWER_OFFLOAD_ACTION_FRAME_WAKE_PATTERN_PARAMETERS *Parameters)
 {
+    const WX_POWER_OFFLOAD *Offload = (const WX_POWER_OFFLOAD *)WifiPowerOffload;
+
     UNREFERENCED_PARAMETER(DriverGlobals);
-    UNREFERENCED_PARAMETER(WifiPowerOffload);
-    UNREFERENCED_PARAMETER(Parameters);
-    /* TODO: Wi-Fi power offloads */
+
+    if (Offload == NULL || Parameters == NULL ||
+        Offload->Type != WifiPowerOffloadTypeWakeOnIncomingActionFrame ||
+        Parameters->Size < sizeof(WIFI_POWER_OFFLOAD_ACTION_FRAME_WAKE_PATTERN_PARAMETERS))
+    {
+        return;
+    }
+
+    RtlCopyMemory(Parameters, &Offload->Params.ActionFrame,
+                  min(Parameters->Size, (ULONG)sizeof(Offload->Params.ActionFrame)));
 }
 
 static PVOID const WxFunctions[] =

@@ -43,6 +43,7 @@ enable_language(CXX)
 host_c_test(NAME ndis.netcx_address_type SOURCE t_netcx_address_type.cpp COMPONENT netadaptercx DEFINES __nullptr=nullptr)
 host_c_test(NAME ndis.netcx_dma_transfer SOURCE t_netcx_dma_transfer.cpp COMPONENT netadaptercx DEFINES __nullptr=nullptr)
 host_c_test(NAME ndis.wificx_task_completion SOURCE t_wificx_task_completion.cpp COMPONENT wificx DEFINES __nullptr=nullptr)
+host_c_test(NAME ndis.wificx_offloads_wake_direct SOURCE t_wificx_offloads_wake_direct.cpp COMPONENT wificx DEFINES __nullptr=nullptr)
 
 host_c_test(NAME ndis.terminal_return_chain SOURCE t_terminal_return.c COMPONENT ndis)
 host_c_test(NAME ndis.receive_chain SOURCE t_receive_chain.c COMPONENT ndis OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
