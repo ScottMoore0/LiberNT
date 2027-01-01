@@ -195,3 +195,7 @@ host_c_test(NAME dxgkrnl.viogpu3d_virgl_escape SOURCE t_viogpu3d_virgl_escape.c 
             SOURCES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d/viogpu3d_cmd.c
                     ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d/virgl_escape.c
             INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d)
+
+host_c_test(NAME dxgkrnl.viogpu3d_mmio_hw SOURCE t_viogpu3d_mmio_hw.c COMPONENT softgpu
+            SOURCES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d/virtio_mmio_hw.c
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d)
