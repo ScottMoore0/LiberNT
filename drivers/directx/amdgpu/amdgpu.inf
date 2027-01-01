@@ -1,0 +1,36 @@
+; LiberNT AMD RDNA 2/3/4 WDDM 3.2 Driver
+[Version]
+Signature="$Windows NT$"
+Class=Display
+ClassGUID={4D36E968-E325-11CE-BFC1-08002BE10318}
+Provider=%LiberNT%
+DriverVer=01/01/2027,1.0.0.0
+
+[Manufacturer]
+%Amd%=Amd,NTamd64
+
+[Amd.NTamd64]
+%AmdGpu.DeviceDesc%=AmdGpu_Install,PCI\VEN_1002&DEV_73BF
+%AmdGpu.DeviceDesc%=AmdGpu_Install,PCI\VEN_1002&DEV_73DF
+%AmdGpu.DeviceDesc%=AmdGpu_Install,PCI\VEN_1002&DEV_73FF
+%AmdGpu.DeviceDesc%=AmdGpu_Install,PCI\VEN_1002&DEV_744C
+%AmdGpu.DeviceDesc%=AmdGpu_Install,PCI\VEN_1002&DEV_747E
+%AmdGpu.DeviceDesc%=AmdGpu_Install,PCI\VEN_1002&DEV_7480
+%AmdGpu.DeviceDesc%=AmdGpu_Install,PCI\VEN_1002&DEV_15BF
+
+[AmdGpu_Install.Services]
+AddService=amdgpu,2,AmdGpu_Service
+
+[AmdGpu_Service]
+DisplayName=%AmdGpu.ServiceDesc%
+ServiceType=1
+StartType=3
+ErrorControl=0
+ServiceBinary=%12%\amdgpu.sys
+LoadOrderGroup=Video
+
+[Strings]
+LiberNT="LiberNT Project"
+Amd="Advanced Micro Devices, Inc."
+AmdGpu.DeviceDesc="AMD Radeon RDNA Display Adapter"
+AmdGpu.ServiceDesc="LiberNT AMD RDNA WDDM 3.2 Driver"

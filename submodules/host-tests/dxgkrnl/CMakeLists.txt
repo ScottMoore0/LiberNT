@@ -195,3 +195,6 @@ host_c_test(NAME dxgkrnl.viogpu3d_virgl_escape SOURCE t_viogpu3d_virgl_escape.c 
             SOURCES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d/viogpu3d_cmd.c
                     ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d/virgl_escape.c
             INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/directx/viogpu3d)
+
+host_c_test(NAME dxgkrnl.amdgpu_pm4 SOURCE t_amdgpu_pm4.c)
+host_c_test(NAME dxgkrnl.hdgfx_xe_mpo SOURCE t_hdgfx_xe_mpo.c)
