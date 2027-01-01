@@ -57,11 +57,19 @@ NTSTATUS
 NtfsSetSparse(_Inout_ PNTFS_CONTROL Control)
 {
     PFileContextBlock FileCB = Control->FileCB;
-    BOOLEAN Sparse = !Control->InputLength || *(PBOOLEAN)Control->Input != FALSE;
+    BOOLEAN Sparse = TRUE;
     NTSTATUS Status;
 
     if (!NtfsControlHasFileData(Control))
         return STATUS_INVALID_PARAMETER;
+    if (NtfsVolumeDismountStarted(Control->VolCB))
+        return STATUS_VOLUME_DISMOUNTED;
+    if (Control->InputLength)
+    {
+        if (!Control->Input)
+            return STATUS_INVALID_PARAMETER;
+        Sparse = *(PBOOLEAN)Control->Input != FALSE;
+    }
     if (NtfsVolumeIsReadOnly(Control->VolCB->DiskVolume))
         return STATUS_MEDIA_WRITE_PROTECTED;
     if (!(FileCB->DesiredAccess & NTFS_SPARSE_CHANGE_ACCESS))
@@ -89,7 +97,7 @@ NtfsSetZeroData(_Inout_ PNTFS_CONTROL Control)
         return STATUS_INVALID_PARAMETER;
     if (NtfsVolumeDismountStarted(Control->VolCB))
         return STATUS_VOLUME_DISMOUNTED;
-    if (!NtfsControlHasFileData(Control) || Control->InputLength < sizeof(*Range))
+    if (!NtfsControlHasFileData(Control) || !Range || Control->InputLength < sizeof(*Range))
         return STATUS_INVALID_PARAMETER;
     Start = Range->FileOffset.QuadPart;
     End = Range->BeyondFinalZero.QuadPart;
@@ -126,6 +134,8 @@ NtfsGetCompression(_Inout_ PNTFS_CONTROL Control)
         return STATUS_INVALID_USER_BUFFER;
     if (!NtfsControlHasFile(Control) || Control->OutputLength < sizeof(USHORT))
         return STATUS_INVALID_PARAMETER;
+    if (NtfsVolumeDismountStarted(Control->VolCB))
+        return STATUS_VOLUME_DISMOUNTED;
 
     Status = NtfsBeginControl(Control, NtfsControlQueries);
     if (!NT_SUCCESS(Status))
@@ -154,7 +164,7 @@ NtfsSetCompression(_Inout_ PNTFS_CONTROL Control)
     }
     if (NtfsVolumeDismountStarted(Control->VolCB))
         return STATUS_VOLUME_DISMOUNTED;
-    if (Control->InputLength < sizeof(Format))
+    if (!Control->Input || Control->InputLength < sizeof(Format))
         return STATUS_INVALID_PARAMETER;
     Format = *(PUSHORT)Control->Input;
     if (Format != COMPRESSION_FORMAT_NONE && Format != COMPRESSION_FORMAT_DEFAULT && Format != COMPRESSION_FORMAT_LZNT1)
