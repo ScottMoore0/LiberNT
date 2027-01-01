@@ -1425,4 +1425,25 @@ TestReadAhead(void)
         }
         CHECK(MaxWindow == CC_READ_AHEAD_MAX);
     }
+
+    /* Adaptive base window: large 1 MiB sequential reads reach max window rapidly. */
+    CcReadAheadInitialize(&State);
+    Position = 0;
+    {
+        ULONG HitMaxAt = 0;
+        for (i = 0; i < 16; i++)
+        {
+            if (CcReadAheadNote(&State, Position, MB, 64 * MB, &Offset, &Length))
+            {
+                ULONG64 Ahead = (Offset + Length) - (Position + MB);
+                if (Ahead == CC_READ_AHEAD_MAX && HitMaxAt == 0)
+                    HitMaxAt = i + 1;
+            }
+            Position += MB;
+        }
+        CHECK(HitMaxAt != 0 && HitMaxAt <= 8);
+    }
+
+    /* 64-bit FileOffset + Length overflow must fail cleanly. */
+    CHECK(!CcReadAheadNote(&State, (ULONG64)-4096, 8192, (ULONG64)-1, &Offset, &Length));
 }
