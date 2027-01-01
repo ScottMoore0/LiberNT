@@ -1,0 +1,4 @@
+#define REACTOS_STR_FILE_DESCRIPTION  "LiberNT Volume Encryption Management Utility"
+#define REACTOS_STR_INTERNAL_NAME     "manage-bde"
+#define REACTOS_STR_ORIGINAL_FILENAME "manage-bde.exe"
+#include <libernt/version.rc>

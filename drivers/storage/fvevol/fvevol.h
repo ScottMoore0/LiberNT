@@ -117,4 +117,22 @@ int FveHeaderUnlockWithPassphrase(const FVEVOL_HEADER *Header, const uint8_t *Pa
                                   size_t PassLen, uint8_t MasterKeyOut[FVEVOL_XTS_KEY_BYTES]);
 int FveHeaderVerifyMac(const FVEVOL_HEADER *Header, const uint8_t MasterKey[FVEVOL_XTS_KEY_BYTES]);
 
+
+#define FVEVOL_HANDOFF_MAGIC "LNTFVHK1"
+
+typedef struct _FVEVOL_BOOT_HANDOFF
+{
+    uint8_t Magic[8];
+    uint32_t Version;
+    uint32_t PcrMask;
+    uint8_t VolumeGuid[16];
+    uint8_t MasterKey[FVEVOL_XTS_KEY_BYTES];
+    uint8_t HandoffMac[FVEVOL_MAC_BYTES];
+} FVEVOL_BOOT_HANDOFF;
+
+int FveBootHandoffSeal(FVEVOL_BOOT_HANDOFF *Block, const uint8_t VolumeGuid[16],
+                       uint32_t PcrMask, const uint8_t MasterKey[FVEVOL_XTS_KEY_BYTES]);
+int FveBootHandoffConsume(FVEVOL_BOOT_HANDOFF *Block, const uint8_t ExpectedGuid[16],
+                          uint8_t MasterKeyOut[FVEVOL_XTS_KEY_BYTES]);
+
 #endif /* _FVEVOL_H_ */

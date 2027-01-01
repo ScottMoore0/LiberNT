@@ -129,3 +129,41 @@ int FveHeaderUnlockWithPassphrase(const FVEVOL_HEADER *Header, const uint8_t *Pa
     }
     return 0;
 }
+
+int FveBootHandoffSeal(FVEVOL_BOOT_HANDOFF *Block, const uint8_t VolumeGuid[16],
+                       uint32_t PcrMask, const uint8_t MasterKey[FVEVOL_XTS_KEY_BYTES])
+{
+    if (!Block || !VolumeGuid || !MasterKey)
+        return 0;
+    memset(Block, 0, sizeof(*Block));
+    memcpy(Block->Magic, FVEVOL_HANDOFF_MAGIC, 8);
+    Block->Version = FVEVOL_VERSION;
+    Block->PcrMask = PcrMask;
+    memcpy(Block->VolumeGuid, VolumeGuid, 16);
+    memcpy(Block->MasterKey, MasterKey, FVEVOL_XTS_KEY_BYTES);
+    FveSha256((const uint8_t *)Block, offsetof(FVEVOL_BOOT_HANDOFF, HandoffMac), Block->HandoffMac);
+    return 1;
+}
+
+int FveBootHandoffConsume(FVEVOL_BOOT_HANDOFF *Block, const uint8_t ExpectedGuid[16],
+                          uint8_t MasterKeyOut[FVEVOL_XTS_KEY_BYTES])
+{
+    uint8_t ExpectedMac[FVEVOL_MAC_BYTES];
+    int Ok;
+
+    if (!Block || !ExpectedGuid || !MasterKeyOut)
+        return 0;
+    if (memcmp(Block->Magic, FVEVOL_HANDOFF_MAGIC, 8) != 0 || Block->Version != FVEVOL_VERSION)
+    {
+        memset(Block, 0, sizeof(*Block));
+        return 0;
+    }
+    FveSha256((const uint8_t *)Block, offsetof(FVEVOL_BOOT_HANDOFF, HandoffMac), ExpectedMac);
+    Ok = ConstTimeEqual(ExpectedMac, Block->HandoffMac, FVEVOL_MAC_BYTES) &&
+         ConstTimeEqual(Block->VolumeGuid, ExpectedGuid, 16);
+    if (Ok)
+        memcpy(MasterKeyOut, Block->MasterKey, FVEVOL_XTS_KEY_BYTES);
+    /* Always wipe transient boot handoff key material after one-time consumption */
+    memset(Block, 0, sizeof(*Block));
+    return Ok;
+}
