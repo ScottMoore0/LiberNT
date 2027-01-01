@@ -21,6 +21,7 @@
 #include <winioctl.h>
 #include <avrt.h>
 #include <drivers/mmcssio.h>
+#include "tog_core.h"
 
 static
 VOID
@@ -265,4 +266,100 @@ AvQuerySystemResponsiveness(
 
     *SystemResponsivenessValue = Output.SystemResponsiveness;
     return TRUE;
+}
+
+BOOL
+WINAPI
+AvRtCreateThreadOrderingGroup(
+    _Out_ PHANDLE Context,
+    _In_ PLARGE_INTEGER Period,
+    _Inout_ GUID *ThreadOrderingGuid,
+    _In_opt_ PLARGE_INTEGER Timeout)
+{
+    int64_t PeriodVal = 0;
+    int64_t TimeoutVal = 0;
+    DWORD Error;
+
+    if (Period)
+        PeriodVal = Period->QuadPart;
+    if (Timeout && Timeout != (PLARGE_INTEGER)THREAD_ORDER_GROUP_INFINITE_TIMEOUT)
+        TimeoutVal = Timeout->QuadPart;
+    else if (Timeout == (PLARGE_INTEGER)THREAD_ORDER_GROUP_INFINITE_TIMEOUT)
+        TimeoutVal = -1;
+
+    Error = AvrtTogCreateCheck(0, Context, Period ? &PeriodVal : NULL,
+                               ThreadOrderingGuid, Timeout ? &TimeoutVal : NULL);
+    SetLastError(Error);
+    return FALSE;
+}
+
+BOOL
+WINAPI
+AvRtCreateThreadOrderingGroupExA(
+    _Out_ PHANDLE Context,
+    _In_ PLARGE_INTEGER Period,
+    _Inout_ GUID *ThreadOrderingGuid,
+    _In_opt_ PLARGE_INTEGER Timeout,
+    _In_opt_ LPCSTR TaskName)
+{
+    UNREFERENCED_PARAMETER(TaskName);
+    return AvRtCreateThreadOrderingGroup(Context, Period, ThreadOrderingGuid, Timeout);
+}
+
+BOOL
+WINAPI
+AvRtCreateThreadOrderingGroupExW(
+    _Out_ PHANDLE Context,
+    _In_ PLARGE_INTEGER Period,
+    _Inout_ GUID *ThreadOrderingGuid,
+    _In_opt_ PLARGE_INTEGER Timeout,
+    _In_opt_ LPCSTR TaskName)
+{
+    UNREFERENCED_PARAMETER(TaskName);
+    return AvRtCreateThreadOrderingGroup(Context, Period, ThreadOrderingGuid, Timeout);
+}
+
+BOOL
+WINAPI
+AvRtJoinThreadOrderingGroup(
+    _Out_ PHANDLE Context,
+    _In_ GUID *ThreadOrderingGuid,
+    _In_ BOOL Before)
+{
+    DWORD Error;
+
+    UNREFERENCED_PARAMETER(Before);
+    Error = AvrtTogJoinCheck(0, Context, ThreadOrderingGuid);
+    SetLastError(Error);
+    return FALSE;
+}
+
+BOOL
+WINAPI
+AvRtWaitOnThreadOrderingGroup(
+    _In_ HANDLE Context)
+{
+    DWORD Error = AvrtTogHandleCheck(0, Context);
+    SetLastError(Error);
+    return FALSE;
+}
+
+BOOL
+WINAPI
+AvRtLeaveThreadOrderingGroup(
+    _In_ HANDLE Context)
+{
+    DWORD Error = AvrtTogHandleCheck(0, Context);
+    SetLastError(Error);
+    return FALSE;
+}
+
+BOOL
+WINAPI
+AvRtDeleteThreadOrderingGroup(
+    _In_ HANDLE Context)
+{
+    DWORD Error = AvrtTogHandleCheck(0, Context);
+    SetLastError(Error);
+    return FALSE;
 }
