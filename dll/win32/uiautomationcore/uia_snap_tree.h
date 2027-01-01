@@ -65,4 +65,85 @@ int32_t UiaTreeFindByRuntimeId(const UIA_TREE *Tree, uint32_t RuntimeId);
 int32_t UiaTreeHitTestPoint(const UIA_TREE *Tree, int32_t X, int32_t Y);
 int UiaTreeSetFocus(UIA_TREE *Tree, uint32_t RuntimeId);
 
+
+#ifdef __LIBERNT__
+
+#define UIA_PAT_INVOKE              0x0001U
+#define UIA_PAT_TOGGLE              0x0002U
+#define UIA_PAT_VALUE               0x0004U
+#define UIA_PAT_EXPAND_COLLAPSE     0x0008U
+
+#define SHELL_MAX_VDESKTOPS         16U
+#define SHELL_MAX_VDESKTOP_WINDOWS  64U
+#define SHELL_CLIP_MAX_ITEMS        25U
+#define SHELL_CLIP_TEXT_MAX         128U
+
+typedef struct _SHELL_VDESKTOP
+{
+    uint32_t Active;
+    uint32_t DesktopId;
+    char     Name[32];
+} SHELL_VDESKTOP;
+
+typedef struct _SHELL_VDESKTOP_WINDOW
+{
+    uint32_t InUse;
+    uint32_t WindowId;
+    uint32_t DesktopId;
+    uint32_t Pinned;
+} SHELL_VDESKTOP_WINDOW;
+
+typedef struct _SHELL_VDESKTOP_MGR
+{
+    uint32_t NextDesktopId;
+    uint32_t ActiveDesktopId;
+    uint32_t DesktopCount;
+    SHELL_VDESKTOP Desktops[SHELL_MAX_VDESKTOPS];
+    SHELL_VDESKTOP_WINDOW Windows[SHELL_MAX_VDESKTOP_WINDOWS];
+} SHELL_VDESKTOP_MGR;
+
+typedef struct _SHELL_CLIP_ITEM
+{
+    uint32_t Id;
+    uint32_t Format;
+    uint32_t Pinned;
+    char     Text[SHELL_CLIP_TEXT_MAX];
+} SHELL_CLIP_ITEM;
+
+typedef struct _SHELL_CLIPBOARD_HISTORY
+{
+    uint32_t NextId;
+    uint32_t Count;
+    SHELL_CLIP_ITEM Items[SHELL_CLIP_MAX_ITEMS];
+} SHELL_CLIPBOARD_HISTORY;
+
+/* Per-Monitor DPI v2 scaling */
+int ShellScaleRectForDpi(const SHELL_RECT *Rect, uint32_t FromDpi, uint32_t ToDpi, SHELL_RECT *OutRect);
+int ShellMapPointAcrossMonitors(const SHELL_RECT *SrcMon, uint32_t SrcDpi,
+                                const SHELL_RECT *DstMon, uint32_t DstDpi,
+                                int32_t X, int32_t Y, int32_t *OutX, int32_t *OutY);
+
+/* Virtual Desktops */
+void ShellVDesktopInit(SHELL_VDESKTOP_MGR *Mgr);
+uint32_t ShellVDesktopCreate(SHELL_VDESKTOP_MGR *Mgr, const char *Name);
+int ShellVDesktopRemove(SHELL_VDESKTOP_MGR *Mgr, uint32_t DesktopId);
+int ShellVDesktopSwitch(SHELL_VDESKTOP_MGR *Mgr, uint32_t DesktopId);
+int ShellVDesktopAttachWindow(SHELL_VDESKTOP_MGR *Mgr, uint32_t WindowId, uint32_t DesktopId);
+int ShellVDesktopMoveWindow(SHELL_VDESKTOP_MGR *Mgr, uint32_t WindowId, uint32_t TargetDesktopId);
+int ShellVDesktopPinWindow(SHELL_VDESKTOP_MGR *Mgr, uint32_t WindowId, int Pinned);
+int ShellVDesktopIsWindowVisible(const SHELL_VDESKTOP_MGR *Mgr, uint32_t WindowId);
+
+/* Clipboard History (Win+V) */
+void ShellClipHistoryInit(SHELL_CLIPBOARD_HISTORY *Hist);
+uint32_t ShellClipHistoryPush(SHELL_CLIPBOARD_HISTORY *Hist, uint32_t Format, const char *Text);
+int ShellClipHistoryPin(SHELL_CLIPBOARD_HISTORY *Hist, uint32_t ItemId, int Pinned);
+int ShellClipHistoryDelete(SHELL_CLIPBOARD_HISTORY *Hist, uint32_t ItemId);
+uint32_t ShellClipHistoryClearUnpinned(SHELL_CLIPBOARD_HISTORY *Hist);
+
+/* UIA traversal & node removal */
+int32_t UiaTreeMoveFocus(UIA_TREE *Tree, int Direction);
+int UiaTreeRemoveNode(UIA_TREE *Tree, uint32_t RuntimeId);
+
+#endif /* __LIBERNT__ */
+
 #endif /* LIBERNT_UIA_SNAP_TREE_H */

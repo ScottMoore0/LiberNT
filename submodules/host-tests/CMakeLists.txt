@@ -36,6 +36,7 @@ if(BUILD_TESTING)
     add_subdirectory(iphlpapi)
     add_subdirectory(tcpip)
     add_subdirectory(taskmgr)
+    add_subdirectory(shell)
     add_subdirectory(timedate)
 endif()
 
