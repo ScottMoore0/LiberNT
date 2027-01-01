@@ -1,0 +1,52 @@
+; LiberNT WDDM 3.2 driver for VirtIO-GPU (2D + VirGL/Venus 3D)
+
+[Version]
+Signature="$Windows NT$"
+LayoutFile=layout.inf
+Class=Display
+ClassGUID={4D36E968-E325-11CE-BFC1-08002BE10318}
+Provider=%LiberNT%
+DriverVer=01/01/2027,1.0.0.0
+
+[DestinationDirs]
+DefaultDestDir=12
+
+[Manufacturer]
+%StdMfg%=StdMfg,NTamd64,NTx86,NTarm64
+
+[StdMfg.NTamd64]
+%VioGpu3d.DeviceDesc%=VioGpu3d_Install,PCI\VEN_1AF4&DEV_1050
+
+[StdMfg.NTx86]
+%VioGpu3d.DeviceDesc%=VioGpu3d_Install,PCI\VEN_1AF4&DEV_1050
+
+[StdMfg.NTarm64]
+%VioGpu3d.DeviceDesc%=VioGpu3d_Install,PCI\VEN_1AF4&DEV_1050
+
+[VioGpu3d_Install]
+AddReg=VioGpu3d_SoftwareSettings
+
+[VioGpu3d_SoftwareSettings]
+HKR,,InstalledDisplayDrivers,%REG_MULTI_SZ%,framebuf
+HKR,,VgaCompatible,%REG_DWORD%,0
+HKR,,"Device Description",%REG_SZ%,"%VioGpu3d.DeviceDesc%"
+
+[VioGpu3d_Install.Services]
+AddService=viogpu3d,0x00000002,VioGpu3d_Service
+
+[VioGpu3d_Service]
+DisplayName=%VioGpu3d.ServiceDesc%
+ServiceType=1
+StartType=3
+ErrorControl=0
+ServiceBinary=%12%\viogpu3d.sys
+LoadOrderGroup=Video
+
+[Strings]
+LiberNT="LiberNT Project"
+StdMfg="(Standard display types)"
+VioGpu3d.DeviceDesc="VirtIO-GPU 3D Display Adapter"
+VioGpu3d.ServiceDesc="LiberNT VirtIO-GPU 3D WDDM Driver"
+REG_MULTI_SZ=0x00010000
+REG_DWORD=0x00010001
+REG_SZ=0x00000000
