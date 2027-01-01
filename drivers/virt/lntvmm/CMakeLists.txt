@@ -1,10 +1,11 @@
 list(APPEND SOURCE
     vmm_core.c
+    npt_ept.c
     lntvmm.c
     lntvmm.rc)
 
 if(ARCH STREQUAL "amd64")
-    list(APPEND SOURCE arch_amd64.c)
+    list(APPEND SOURCE arch_amd64.c svm_vmx_asm.S)
 else()
     list(APPEND SOURCE arch_stub.c)
 endif()
