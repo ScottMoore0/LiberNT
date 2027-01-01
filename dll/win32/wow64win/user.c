@@ -34,6 +34,26 @@
 #endif
 
 #ifdef __LIBERNT__
+/* Complete remaining exported win32u USER WoW64 thunks */
+W32KAPI ULONG_PTR WINAPI NtUserCtxDisplayIOCtl( ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserDdeInitialize( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserGetWOWClass( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtUserHardErrorControl( ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserInitialize( ULONG_PTR, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtUserNotifyProcessCreate( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserQueryInformationThread( void *, ULONG_PTR, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserRemoteConnect( ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserResolveDesktop( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserResolveDesktopForWOW( ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserSetDbgTag( ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserSetInformationProcess( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserSetInformationThread( void *, ULONG_PTR, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserSetWindowStationUser( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserUpdateInstance( ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtUserWin32PoolAllocationStats( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+#endif
+
+#ifdef __LIBERNT__
 W32KAPI BOOL WINAPI NtUserBitBltSysBmp( HDC hdc, INT x, INT y, INT cx, INT cy, INT xsrc, INT ysrc, DWORD rop );
 W32KAPI BOOL WINAPI NtUserCheckImeHotKey( UINT vkey, LPARAM lparam );
 W32KAPI NTSTATUS WINAPI NtUserConsoleControl( DWORD cmd, void *info, ULONG size );
@@ -6751,4 +6771,158 @@ NTSTATUS WINAPI wow64_NtUserYieldTask( UINT *args )
 {
     return NtUserYieldTask();
 }
+#endif
+
+#ifdef __LIBERNT__
+NTSTATUS WINAPI wow64_NtUserCtxDisplayIOCtl( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserCtxDisplayIOCtl)( ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserCtxDisplayIOCtl)(void *)NtUserCtxDisplayIOCtl)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtUserDdeInitialize( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserDdeInitialize)( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    ULONG_PTR a4 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserDdeInitialize)(void *)NtUserDdeInitialize)( a0, a1, a2, a3, a4 );
+}
+
+NTSTATUS WINAPI wow64_NtUserGetWOWClass( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserGetWOWClass)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtUserGetWOWClass)(void *)NtUserGetWOWClass)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtUserHardErrorControl( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserHardErrorControl)( ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserHardErrorControl)(void *)NtUserHardErrorControl)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtUserInitialize( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserInitialize)( ULONG_PTR, void *, void * );
+    ULONG_PTR a0 = get_ulong( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtUserInitialize)(void *)NtUserInitialize)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtUserNotifyProcessCreate( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserNotifyProcessCreate)( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserNotifyProcessCreate)(void *)NtUserNotifyProcessCreate)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtUserQueryInformationThread( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserQueryInformationThread)( void *, ULONG_PTR, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    void *a2 = get_ptr( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserQueryInformationThread)(void *)NtUserQueryInformationThread)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtUserRemoteConnect( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserRemoteConnect)( ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserRemoteConnect)(void *)NtUserRemoteConnect)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtUserResolveDesktop( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserResolveDesktop)( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserResolveDesktop)(void *)NtUserResolveDesktop)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtUserResolveDesktopForWOW( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserResolveDesktopForWOW)( ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserResolveDesktopForWOW)(void *)NtUserResolveDesktopForWOW)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtUserSetDbgTag( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserSetDbgTag)( ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserSetDbgTag)(void *)NtUserSetDbgTag)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtUserSetInformationProcess( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserSetInformationProcess)( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserSetInformationProcess)(void *)NtUserSetInformationProcess)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtUserSetInformationThread( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserSetInformationThread)( void *, ULONG_PTR, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    void *a2 = get_ptr( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserSetInformationThread)(void *)NtUserSetInformationThread)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtUserSetWindowStationUser( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserSetWindowStationUser)( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserSetWindowStationUser)(void *)NtUserSetWindowStationUser)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtUserUpdateInstance( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserUpdateInstance)( ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserUpdateInstance)(void *)NtUserUpdateInstance)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtUserWin32PoolAllocationStats( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtUserWin32PoolAllocationStats)( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    ULONG_PTR a4 = get_ulong( &args );
+    ULONG_PTR a5 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtUserWin32PoolAllocationStats)(void *)NtUserWin32PoolAllocationStats)( a0, a1, a2, a3, a4, a5 );
+}
+
 #endif
