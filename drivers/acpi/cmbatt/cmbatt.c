@@ -389,6 +389,23 @@ CmBattGetBattStaticInfo(
  * drivers, such as the Composite Battery driver.
  */
 static
+ULONG
+CmBattConvertAmpCapacity(
+    _In_ ULONG Value,
+    _In_ ULONG DesignVoltage)
+{
+    ULONGLONG Product;
+
+    if (Value == BATTERY_UNKNOWN_CAPACITY)
+        return BATTERY_UNKNOWN_CAPACITY;
+
+    Product = ((ULONGLONG)Value * (ULONGLONG)DesignVoltage + 500ULL) / 1000ULL;
+    if (Product > MAXULONG - 1)
+        return BATTERY_UNKNOWN_CAPACITY;
+    return (ULONG)Product;
+}
+
+static
 VOID
 CmBattVerifyBixData(
     _In_ PACPI_BATT_STATIC_INFO BattInfo,
@@ -415,16 +432,16 @@ CmBattVerifyBixData(
         if ((DesignVoltage != BATTERY_UNKNOWN_VOLTAGE) && (DesignVoltage != 0))
         {
             /* Convert the design capacity */
-            Info->DesignedCapacity = CONVERT_BATT_INFO(BixData->DesignCapacity, DesignVoltage);
+            Info->DesignedCapacity = CmBattConvertAmpCapacity(BixData->DesignCapacity, DesignVoltage);
 
             /* Convert the full charged capacity */
-            Info->FullChargedCapacity = CONVERT_BATT_INFO(BixData->LastFullCapacity, DesignVoltage);
+            Info->FullChargedCapacity = CmBattConvertAmpCapacity(BixData->LastFullCapacity, DesignVoltage);
 
             /* Convert the low capacity alarm (DefaultAlert1) */
-            Info->DefaultAlert1 = CONVERT_BATT_INFO(BixData->DesignCapacityLow, DesignVoltage);
+            Info->DefaultAlert1 = CmBattConvertAmpCapacity(BixData->DesignCapacityLow, DesignVoltage);
 
             /* Convert the designed capacity warning alarm (DefaultAlert2) */
-            Info->DefaultAlert2 = CONVERT_BATT_INFO(BixData->DesignCapacityWarning, DesignVoltage);
+            Info->DefaultAlert2 = CmBattConvertAmpCapacity(BixData->DesignCapacityWarning, DesignVoltage);
         }
         else
         {
@@ -488,16 +505,16 @@ CmBattVerifyBifData(
         if ((DesignVoltage != BATTERY_UNKNOWN_VOLTAGE) && (DesignVoltage != 0))
         {
             /* Convert the design capacity */
-            Info->DesignedCapacity = CONVERT_BATT_INFO(BifData->DesignCapacity, DesignVoltage);
+            Info->DesignedCapacity = CmBattConvertAmpCapacity(BifData->DesignCapacity, DesignVoltage);
 
             /* Convert the full charged capacity */
-            Info->FullChargedCapacity = CONVERT_BATT_INFO(BifData->LastFullCapacity, DesignVoltage);
+            Info->FullChargedCapacity = CmBattConvertAmpCapacity(BifData->LastFullCapacity, DesignVoltage);
 
             /* Convert the low capacity alarm (DefaultAlert1) */
-            Info->DefaultAlert1 = CONVERT_BATT_INFO(BifData->DesignCapacityLow, DesignVoltage);
+            Info->DefaultAlert1 = CmBattConvertAmpCapacity(BifData->DesignCapacityLow, DesignVoltage);
 
             /* Convert the designed capacity warning alarm (DefaultAlert2) */
-            Info->DefaultAlert2 = CONVERT_BATT_INFO(BifData->DesignCapacityWarning, DesignVoltage);
+            Info->DefaultAlert2 = CmBattConvertAmpCapacity(BifData->DesignCapacityWarning, DesignVoltage);
         }
         else
         {
@@ -537,7 +554,6 @@ CmBattVerifyStaticInfo(
     BATTERY_INFORMATION NewBatteryInformation;
     LONG Generation;
 
-    /* FIXME: This function is not fully implemented, more checks need to be implemented */
     PAGED_CODE();
 
     /*
@@ -583,11 +599,39 @@ CmBattVerifyStaticInfo(
         {
             CmBattVerifyBixData(QueriedInfo,
                                 &NewBatteryInformation);
+            if (QueriedInfo->BixData.PowerUnit != ACPI_BATT_POWER_UNIT_WATTS &&
+                QueriedInfo->BixData.PowerUnit != ACPI_BATT_POWER_UNIT_AMPS)
+            {
+                NewBatteryInformation.Capabilities |= BATTERY_CAPACITY_RELATIVE;
+            }
         }
         else
         {
             CmBattVerifyBifData(QueriedInfo,
                                 &NewBatteryInformation);
+            if (QueriedInfo->BifData.PowerUnit != ACPI_BATT_POWER_UNIT_WATTS &&
+                QueriedInfo->BifData.PowerUnit != ACPI_BATT_POWER_UNIT_AMPS)
+            {
+                NewBatteryInformation.Capabilities |= BATTERY_CAPACITY_RELATIVE;
+            }
+        }
+
+        if (NewBatteryInformation.Technology > 1)
+            NewBatteryInformation.Technology = 0;
+
+        if (NewBatteryInformation.FullChargedCapacity != BATTERY_UNKNOWN_CAPACITY &&
+            NewBatteryInformation.FullChargedCapacity != 0)
+        {
+            if (NewBatteryInformation.DefaultAlert1 != BATTERY_UNKNOWN_CAPACITY &&
+                NewBatteryInformation.DefaultAlert1 > NewBatteryInformation.FullChargedCapacity)
+            {
+                NewBatteryInformation.DefaultAlert1 = NewBatteryInformation.FullChargedCapacity;
+            }
+            if (NewBatteryInformation.DefaultAlert2 != BATTERY_UNKNOWN_CAPACITY &&
+                NewBatteryInformation.DefaultAlert2 > NewBatteryInformation.FullChargedCapacity)
+            {
+                NewBatteryInformation.DefaultAlert2 = NewBatteryInformation.FullChargedCapacity;
+            }
         }
 
         /*
