@@ -5,3 +5,9 @@
 
 host_c_test(NAME secur32.schannel_threads SOURCE t_schannel_threads.c COMPONENT secur32 LIBS pthread
             INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include/libernt/libs/psa ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include/libernt/libs/mbedtls)
+
+host_c_test(NAME secur32.open_enterprise_identity SOURCE t_open_enterprise_identity.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/services/netlogon)
+
+host_c_test(NAME secur32.krb5_rfc4120 SOURCE t_krb5_rfc4120.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/services/netlogon)
