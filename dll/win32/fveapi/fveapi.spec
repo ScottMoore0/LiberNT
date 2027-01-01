@@ -3,3 +3,4 @@
 @ stdcall FveLockVolume(ptr)
 @ stdcall FveOpenVolumeW(wstr long ptr)
 @ stdcall FveUnlockVolumeWithPassphraseW(ptr wstr)
+@ stdcall FveDecryptSectorW(ptr int64 ptr long)

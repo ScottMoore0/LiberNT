@@ -71,6 +71,30 @@ FveReadCompletion(
     return STATUS_CONTINUE_COMPLETION;
 }
 
+#define FVEVOL_CTRL_DEVICE  L"\\Device\\FveVol"
+#define FVEVOL_CTRL_SYMLINK L"\\DosDevices\\FveVol"
+
+static PDEVICE_OBJECT FveControlDevice = NULL;
+
+static
+NTSTATUS
+NTAPI
+FveDispatchCreateClose(
+    _In_ PDEVICE_OBJECT DeviceObject,
+    _Inout_ PIRP Irp)
+{
+    PFVEVOL_DEVICE_EXT Ext = (PFVEVOL_DEVICE_EXT)DeviceObject->DeviceExtension;
+    if (Ext->LowerDevice != NULL)
+    {
+        IoSkipCurrentIrpStackLocation(Irp);
+        return IoCallDriver(Ext->LowerDevice, Irp);
+    }
+    Irp->IoStatus.Status = STATUS_SUCCESS;
+    Irp->IoStatus.Information = 0;
+    IoCompleteRequest(Irp, IO_NO_INCREMENT);
+    return STATUS_SUCCESS;
+}
+
 static
 NTSTATUS
 NTAPI
@@ -79,6 +103,13 @@ FveDispatchPassThrough(
     _Inout_ PIRP Irp)
 {
     PFVEVOL_DEVICE_EXT Ext = (PFVEVOL_DEVICE_EXT)DeviceObject->DeviceExtension;
+    if (Ext->LowerDevice == NULL)
+    {
+        Irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST;
+        Irp->IoStatus.Information = 0;
+        IoCompleteRequest(Irp, IO_NO_INCREMENT);
+        return STATUS_INVALID_DEVICE_REQUEST;
+    }
     IoSkipCurrentIrpStackLocation(Irp);
     return IoCallDriver(Ext->LowerDevice, Irp);
 }
@@ -231,6 +262,43 @@ FveDispatchDeviceControl(
         IoCompleteRequest(Irp, IO_NO_INCREMENT);
         return STATUS_SUCCESS;
     }
+    if (Code == IOCTL_FVEVOL_CRYPT_SECTOR)
+    {
+        FVEVOL_CRYPT_SECTOR_REQ *Req = (FVEVOL_CRYPT_SECTOR_REQ *)Irp->AssociatedIrp.SystemBuffer;
+        FVE_XTS256_CTX LocalCtx;
+        ULONG State;
+        int Ok = 0;
+
+        if (IrpSp->Parameters.DeviceIoControl.InputBufferLength < sizeof(FVEVOL_CRYPT_SECTOR_REQ) ||
+            IrpSp->Parameters.DeviceIoControl.OutputBufferLength < sizeof(FVEVOL_CRYPT_SECTOR_REQ) ||
+            Req->DataLength == 0 || Req->DataLength > FVEVOL_SECTOR_SIZE)
+        {
+            Irp->IoStatus.Status = STATUS_INVALID_PARAMETER;
+            Irp->IoStatus.Information = 0;
+            IoCompleteRequest(Irp, IO_NO_INCREMENT);
+            return STATUS_INVALID_PARAMETER;
+        }
+        KeAcquireSpinLock(&Ext->StateLock, &OldIrql);
+        State = Ext->State;
+        if (State == FVEVOL_STATE_UNLOCKED)
+            LocalCtx = Ext->XtsCtx;
+        KeReleaseSpinLock(&Ext->StateLock, OldIrql);
+
+        if (State != FVEVOL_STATE_UNLOCKED)
+        {
+            Irp->IoStatus.Status = STATUS_ACCESS_DENIED;
+            Irp->IoStatus.Information = 0;
+            IoCompleteRequest(Irp, IO_NO_INCREMENT);
+            return STATUS_ACCESS_DENIED;
+        }
+        Ok = FveXts256CryptSector(&LocalCtx, Req->SectorIndex, Req->Data, Req->Data,
+                                  Req->DataLength, Req->Encrypt ? 1 : 0);
+        RtlSecureZeroMemory(&LocalCtx, sizeof(LocalCtx));
+        Irp->IoStatus.Status = Ok ? STATUS_SUCCESS : STATUS_INVALID_PARAMETER;
+        Irp->IoStatus.Information = Ok ? sizeof(FVEVOL_CRYPT_SECTOR_REQ) : 0;
+        IoCompleteRequest(Irp, IO_NO_INCREMENT);
+        return Irp->IoStatus.Status;
+    }
     return FveDispatchPassThrough(DeviceObject, Irp);
 }
 
@@ -272,7 +340,15 @@ NTAPI
 FveUnload(
     _In_ PDRIVER_OBJECT DriverObject)
 {
+    UNICODE_STRING SymLink;
     UNREFERENCED_PARAMETER(DriverObject);
+    if (FveControlDevice != NULL)
+    {
+        RtlInitUnicodeString(&SymLink, FVEVOL_CTRL_SYMLINK);
+        IoDeleteSymbolicLink(&SymLink);
+        IoDeleteDevice(FveControlDevice);
+        FveControlDevice = NULL;
+    }
 }
 
 NTSTATUS
@@ -287,10 +363,32 @@ DriverEntry(
     for (i = 0; i <= IRP_MJ_MAXIMUM_FUNCTION; ++i)
         DriverObject->MajorFunction[i] = FveDispatchPassThrough;
 
+    DriverObject->MajorFunction[IRP_MJ_CREATE] = FveDispatchCreateClose;
+    DriverObject->MajorFunction[IRP_MJ_CLOSE] = FveDispatchCreateClose;
     DriverObject->MajorFunction[IRP_MJ_READ] = FveDispatchRead;
     DriverObject->MajorFunction[IRP_MJ_WRITE] = FveDispatchWrite;
     DriverObject->MajorFunction[IRP_MJ_DEVICE_CONTROL] = FveDispatchDeviceControl;
     DriverObject->DriverExtension->AddDevice = FveAddDevice;
     DriverObject->DriverUnload = FveUnload;
+
+    {
+        UNICODE_STRING DevName, SymLink;
+        NTSTATUS Status;
+        RtlInitUnicodeString(&DevName, FVEVOL_CTRL_DEVICE);
+        RtlInitUnicodeString(&SymLink, FVEVOL_CTRL_SYMLINK);
+        Status = IoCreateDevice(DriverObject, sizeof(FVEVOL_DEVICE_EXT), &DevName,
+                                FILE_DEVICE_DISK, FILE_DEVICE_SECURE_OPEN, FALSE, &FveControlDevice);
+        if (NT_SUCCESS(Status))
+        {
+            PFVEVOL_DEVICE_EXT Ext = (PFVEVOL_DEVICE_EXT)FveControlDevice->DeviceExtension;
+            RtlZeroMemory(Ext, sizeof(*Ext));
+            KeInitializeSpinLock(&Ext->StateLock);
+            Ext->State = FVEVOL_STATE_LOCKED;
+            Ext->SectorSize = FVEVOL_SECTOR_SIZE;
+            FveControlDevice->Flags |= DO_BUFFERED_IO;
+            FveControlDevice->Flags &= ~DO_DEVICE_INITIALIZING;
+            IoCreateSymbolicLink(&SymLink, &DevName);
+        }
+    }
     return STATUS_SUCCESS;
 }

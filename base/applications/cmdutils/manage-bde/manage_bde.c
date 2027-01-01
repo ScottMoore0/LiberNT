@@ -15,6 +15,7 @@ HRESULT WINAPI FveCloseVolume(PVOID VolumeHandle);
 HRESULT WINAPI FveGetStatusW(PVOID VolumeHandle, FVEVOL_STATUS_INFO *Status);
 HRESULT WINAPI FveUnlockVolumeWithPassphraseW(PVOID VolumeHandle, PCWSTR Passphrase);
 HRESULT WINAPI FveLockVolume(PVOID VolumeHandle);
+HRESULT WINAPI FveDecryptSectorW(PVOID VolumeHandle, ULONGLONG SectorIndex, PVOID Buffer, DWORD BufferSize);
 
 static void FormatVolumePath(PCWSTR Arg, WCHAR Out[64])
 {
@@ -77,9 +78,37 @@ int wmain(int argc, wchar_t **argv)
     if (_wcsicmp(argv[1], L"-unlock") == 0 && argc >= 5 && _wcsicmp(argv[3], L"-Password") == 0)
     {
         FormatVolumePath(argv[2], VolPath);
-        Hr = FveOpenVolumeW(VolPath, TRUE, &Vol);
-        if (FAILED(Hr)) return 1;
+        Hr = FveOpenVolumeW(VolPath, FALSE, &Vol);
+        if (FAILED(Hr))
+        {
+            fwprintf(stderr, L"manage-bde: open %ls failed (0x%08lx)\n", VolPath, (unsigned long)Hr);
+            return 1;
+        }
         Hr = FveUnlockVolumeWithPassphraseW(Vol, argv[4]);
+        if (SUCCEEDED(Hr))
+        {
+            wprintf(L"manage-bde: unlocked %ls via fvevol.sys (AES-XTS-256)\n", VolPath);
+            if (argc >= 7 && _wcsicmp(argv[5], L"-VerifySector") == 0)
+            {
+                ULONGLONG Sec = _wcstoui64(argv[6], NULL, 10);
+                char Plain[FVEVOL_SECTOR_SIZE + 1];
+                memset(Plain, 0, sizeof(Plain));
+                Hr = FveDecryptSectorW(Vol, Sec, Plain, FVEVOL_SECTOR_SIZE);
+                if (SUCCEEDED(Hr))
+                {
+                    Plain[64] = '\0';
+                    printf("FVE_DECRYPTED_SECTOR_%llu: %s\n", (unsigned long long)Sec, Plain);
+                }
+                else
+                {
+                    fwprintf(stderr, L"manage-bde: decrypt sector %llu failed (0x%08lx)\n", (unsigned long long)Sec, (unsigned long)Hr);
+                }
+            }
+        }
+        else
+        {
+            fwprintf(stderr, L"manage-bde: unlock failed (0x%08lx)\n", (unsigned long)Hr);
+        }
         FveCloseVolume(Vol);
         return SUCCEEDED(Hr) ? 0 : 1;
     }
