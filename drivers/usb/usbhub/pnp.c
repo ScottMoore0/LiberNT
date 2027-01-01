@@ -2422,16 +2422,16 @@ USBH_PdoQueryId(IN PUSBHUB_PORT_PDO_EXTENSION PortExtension,
                                      0,
                                      L"USB\\UNKNOWN");
             }
-            /* TODO: SuperSpeed hub compatible and instance IDs */
-            else if ((PortExtension->PortPdoFlags & USBHUB_PDO_FLAG_HUB_DEVICE) &&
-                     !(PortExtension->PortPdoFlags & USBHUB_PDO_FLAG_PORT_SUPER_SPEED))
+            else if (PortExtension->PortPdoFlags & USBHUB_PDO_FLAG_HUB_DEVICE)
             {
                 RtlStringCbPrintfExW(Buffer,
                                      Remaining,
                                      NULL,
                                      &Remaining,
                                      0,
-                                     L"USB\\USB20_HUB");
+                                     (PortExtension->PortPdoFlags & USBHUB_PDO_FLAG_PORT_SUPER_SPEED)
+                                         ? L"USB\\USB30_HUB"
+                                         : L"USB\\USB20_HUB");
             }
             else if (PortExtension->PortPdoFlags & USBHUB_PDO_FLAG_MULTI_INTERFACE)
             {
