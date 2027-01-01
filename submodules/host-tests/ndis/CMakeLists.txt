@@ -53,3 +53,6 @@ host_c_test(NAME ndis.receive_chain SOURCE t_receive_chain.c COMPONENT ndis OPTI
     LIBS -fsanitize=address,undefined)
 host_c_test(NAME ndis.uptime SOURCE t_ndis6_uptime.c COMPONENT ndis)
 host_c_test(NAME ndis.driver_parameters SOURCE t_ndis_parameters.c COMPONENT ndis)
+
+host_c_test(NAME ndis.igc_hw SOURCE t_igc_hw.c)
+host_c_test(NAME ndis.iwlwifi_core SOURCE t_iwlwifi_core.c)
