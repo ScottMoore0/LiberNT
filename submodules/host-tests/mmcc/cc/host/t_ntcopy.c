@@ -299,6 +299,39 @@ TestNtCopy(void)
     File.Flags = 0;
 
     TestAsyncRead(&File, &Backing);
+
+    {
+        TEST_FILE PrefetchFile;
+        CC_CACHE PrefetchCache;
+        CC_MAP PrefetchMap;
+
+        FileCreate(&PrefetchFile, 2 * 1024 * 1024);
+        CHECK(CcCacheInitialize(&PrefetchCache, 16, 1024) == STATUS_SUCCESS);
+        CcMapInitialize(&PrefetchMap, &PrefetchCache, &PrefetchFile.Ops, &PrefetchFile,
+                        PrefetchFile.Size, PrefetchFile.Size, PrefetchFile.Size);
+
+        CHECK(CcPrefetchRange(&PrefetchMap, 0, PrefetchFile.Size) == STATUS_SUCCESS);
+        CHECK(PrefetchFile.PrefetchCalls == 2);
+        CHECK(PrefetchFile.PrefetchLength == 4 * CC_VIEW_SIZE);
+        CHECK(PrefetchFile.Ops.IsResident(&PrefetchFile, 0, (ULONG)PrefetchFile.Size));
+
+        /* Already-resident pages must not issue redundant prefetch calls */
+        CHECK(CcPrefetchRange(&PrefetchMap, 0, PrefetchFile.Size) == STATUS_SUCCESS);
+        CHECK(PrefetchFile.PrefetchCalls == 2);
+
+        /* Fallback to MakeResident when Ops.Prefetch is NULL */
+        FileDestroy(&PrefetchFile);
+        FileCreate(&PrefetchFile, 2 * CC_VIEW_SIZE);
+        PrefetchFile.Ops.Prefetch = NULL;
+        CcMapInitialize(&PrefetchMap, &PrefetchCache, &PrefetchFile.Ops, &PrefetchFile,
+                        PrefetchFile.Size, PrefetchFile.Size, PrefetchFile.Size);
+        CHECK(CcPrefetchRange(&PrefetchMap, 0, PrefetchFile.Size) == STATUS_SUCCESS);
+        CHECK(PrefetchFile.Ops.IsResident(&PrefetchFile, 0, (ULONG)PrefetchFile.Size));
+
+        CHECK(CcMapUninitialize(&PrefetchMap));
+        CcCacheUninitialize(&PrefetchCache);
+        FileDestroy(&PrefetchFile);
+    }
     TestZeroData();
     CHECK(CcMapUninitialize(&Map.Map));
     CcCacheUninitialize(&Cache);
