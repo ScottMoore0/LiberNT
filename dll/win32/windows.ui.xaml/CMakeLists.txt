@@ -2,6 +2,8 @@ spec2def(windows.ui.xaml.dll windows.ui.xaml.spec)
 
 list(APPEND SOURCE
     color_helper.c
+    xaml_tree.c
+    ${LIBERNT_SOURCE_DIR}/dll/win32/microsoft.internal.frameworkudk.system/pri_parser.c
     main.c)
 
 add_library(windows_ui_xaml MODULE ${SOURCE} ${CMAKE_CURRENT_BINARY_DIR}/windows.ui.xaml.def ${CMAKE_CURRENT_BINARY_DIR}/windows.ui.xaml_stubs.c)
