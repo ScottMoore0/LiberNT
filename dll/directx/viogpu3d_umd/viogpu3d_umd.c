@@ -36,7 +36,11 @@ HRESULT WINAPI OpenAdapter10_2(void *pOpenData)
                      VIRTIO_GPU_F_VIRGL | VIRTIO_GPU_F_RESOURCE_BLOB | VIRTIO_GPU_F_CONTEXT_INIT,
                      1U, 2U);
     VioGpu3dBridgeInit(&Adapter->Bridge, &Adapter->Caps);
-    VioGpuUmdCreateContext(&Adapter->DefaultDev, &Adapter->Bridge, 1U, "d3d11_virgl");
+    if (!VioGpuUmdCreateContext(&Adapter->DefaultDev, &Adapter->Bridge, VIRTIO_GPU_CAPSET_VIRGL2, "d3d11_virgl"))
+    {
+        HeapFree(GetProcessHeap(), 0, Adapter);
+        return E_FAIL;
+    }
 
     *(void **)pOpenData = Adapter;
     return S_OK;
@@ -58,36 +62,43 @@ HRESULT WINAPI OpenAdapter12(void *pOpenData)
                      VIRTIO_GPU_F_VIRGL | VIRTIO_GPU_F_RESOURCE_BLOB | VIRTIO_GPU_F_CONTEXT_INIT,
                      1U, 2U);
     VioGpu3dBridgeInit(&Adapter->Bridge, &Adapter->Caps);
-    VioGpuUmdCreateContext(&Adapter->DefaultDev, &Adapter->Bridge, 2U, "d3d12_venus");
+    if (!VioGpuUmdCreateContext(&Adapter->DefaultDev, &Adapter->Bridge, VIRTIO_GPU_CAPSET_VENUS, "d3d12_venus"))
+    {
+        HeapFree(GetProcessHeap(), 0, Adapter);
+        return E_FAIL;
+    }
 
     *(void **)pOpenData = Adapter;
     return S_OK;
 }
 
-
 HRESULT WINAPI VioGpuUmdSubmitFrame3D(void *AdapterHandle, ULONG Width, ULONG Height,
                                       ULONG ColorRgba, ULONG VertexCount, ULONGLONG *FenceIdOut)
 {
     VIOGPU3D_UMD_ADAPTER_HANDLE *Adapter = (VIOGPU3D_UMD_ADAPTER_HANDLE *)AdapterHandle;
-    uint32_t ResHandle = 0;
     VIRTIO_GPU_CMD_SUBMIT GpuCmd;
     uint64_t FenceId = 0;
 
-    if (!Adapter || Adapter->Magic != VIOGPU3D_UMD_ADAPTER_MAGIC || Width == 0 || Height == 0 || !FenceIdOut)
+    if (!Adapter || Adapter->Magic != VIOGPU3D_UMD_ADAPTER_MAGIC ||
+        Width == 0 || Height == 0 || VertexCount == 0 || !FenceIdOut)
         return E_INVALIDARG;
 
-    if (!VioGpuUmdCreateResource(&Adapter->DefaultDev, Width, Height, 1U, 1U, &ResHandle))
-        return E_FAIL;
-    if (!VioGpuUmdRecordViewport(&Adapter->DefaultDev, Width, Height))
-        return E_FAIL;
-    if (!VioGpuUmdRecordClear(&Adapter->DefaultDev, 0x03U, ColorRgba, 0x3F800000U))
-        return E_FAIL;
-    if (!VioGpuUmdRecordDraw(&Adapter->DefaultDev, 0U, VertexCount, 4U))
-        return E_FAIL;
-    if (!VioGpuUmdFlushToEscape(&Adapter->DefaultDev, &Adapter->Bridge, &GpuCmd, &FenceId))
+    if (!VioGpuUmdSubmitSingleFrame(&Adapter->DefaultDev, &Adapter->Bridge,
+                                    Width, Height, ColorRgba, VertexCount, &GpuCmd, &FenceId))
         return E_FAIL;
 
     *FenceIdOut = FenceId;
+    return S_OK;
+}
+
+HRESULT WINAPI VioGpuUmdWaitFence3D(void *AdapterHandle, ULONGLONG FenceId, ULONG *CompletedOut)
+{
+    VIOGPU3D_UMD_ADAPTER_HANDLE *Adapter = (VIOGPU3D_UMD_ADAPTER_HANDLE *)AdapterHandle;
+
+    if (!Adapter || Adapter->Magic != VIOGPU3D_UMD_ADAPTER_MAGIC || FenceId == 0ULL || !CompletedOut)
+        return E_INVALIDARG;
+
+    *CompletedOut = (ULONG)VioGpuUmdQueryFenceComplete(&Adapter->DefaultDev, &Adapter->Bridge, FenceId);
     return S_OK;
 }
 
@@ -96,6 +107,8 @@ HRESULT WINAPI CloseAdapter12(void *AdapterHandle)
     VIOGPU3D_UMD_ADAPTER_HANDLE *Adapter = (VIOGPU3D_UMD_ADAPTER_HANDLE *)AdapterHandle;
     if (!Adapter || Adapter->Magic != VIOGPU3D_UMD_ADAPTER_MAGIC)
         return E_INVALIDARG;
+
+    (void)VioGpuUmdDestroyContext(&Adapter->DefaultDev, &Adapter->Bridge);
     Adapter->Magic = 0;
     HeapFree(GetProcessHeap(), 0, Adapter);
     return S_OK;

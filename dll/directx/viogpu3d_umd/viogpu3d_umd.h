@@ -11,8 +11,13 @@
 #include <stddef.h>
 #include "virgl_escape.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define VIOGPU_UMD_MAX_CMD_WORDS    256U
 #define VIOGPU_UMD_MAX_RESOURCES    32U
+#define VIOGPU_UMD_MAX_DIMENSION    16384U
 
 typedef struct _VIOGPU_UMD_RESOURCE
 {
@@ -30,6 +35,7 @@ typedef struct _VIOGPU_UMD_DEVICE
     uint32_t CapsetId;
     uint32_t NextResHandle;
     uint32_t CmdWordCount;
+    uint32_t ActiveResourceCount;
     uint32_t CmdBuf[VIOGPU_UMD_MAX_CMD_WORDS];
     VIOGPU_UMD_RESOURCE Resources[VIOGPU_UMD_MAX_RESOURCES];
     uint64_t LastFenceId;
@@ -37,14 +43,27 @@ typedef struct _VIOGPU_UMD_DEVICE
 
 int VioGpuUmdCreateContext(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Bridge,
                            uint32_t CapsetId, const char *DebugName);
+int VioGpuUmdDestroyContext(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Bridge);
 int VioGpuUmdCreateResource(VIOGPU_UMD_DEVICE *Dev, uint32_t Width, uint32_t Height,
                             uint32_t Format, uint32_t BindFlags, uint32_t *HandleOut);
+int VioGpuUmdDestroyResource(VIOGPU_UMD_DEVICE *Dev, uint32_t Handle);
 int VioGpuUmdRecordClear(VIOGPU_UMD_DEVICE *Dev, uint32_t BuffersMask,
                          uint32_t ColorRgbaBits, uint32_t DepthBits);
 int VioGpuUmdRecordViewport(VIOGPU_UMD_DEVICE *Dev, uint32_t Width, uint32_t Height);
 int VioGpuUmdRecordDraw(VIOGPU_UMD_DEVICE *Dev, uint32_t StartVertex, uint32_t VertexCount,
                         uint32_t Topology);
+void VioGpuUmdResetCommands(VIOGPU_UMD_DEVICE *Dev);
 int VioGpuUmdFlushToEscape(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Bridge,
                            VIRTIO_GPU_CMD_SUBMIT *GpuCmdOut, uint64_t *FenceIdOut);
+int VioGpuUmdSubmitSingleFrame(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Bridge,
+                               uint32_t Width, uint32_t Height, uint32_t ColorRgba,
+                               uint32_t VertexCount, VIRTIO_GPU_CMD_SUBMIT *GpuCmdOut,
+                               uint64_t *FenceIdOut);
+int VioGpuUmdQueryFenceComplete(const VIOGPU_UMD_DEVICE *Dev, const VIOGPU3D_UMD_BRIDGE *Bridge,
+                                uint64_t FenceId);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* LIBERNT_VIOGPU3D_UMD_H */
