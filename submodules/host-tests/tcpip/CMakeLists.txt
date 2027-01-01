@@ -107,3 +107,8 @@ target_include_directories(tcpip_fwpkclnt_stateful_v6 PRIVATE ${LIBERNT_HOST_SOU
 target_compile_options(tcpip_fwpkclnt_stateful_v6 PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer)
 target_link_options(tcpip_fwpkclnt_stateful_v6 PRIVATE -fsanitize=address,undefined)
 add_test(NAME tcpip.fwpkclnt_stateful_v6 COMMAND tcpip_fwpkclnt_stateful_v6)
+add_executable(tcpip_ipv6_ndp_doh_mdns t_ipv6_ndp_doh_mdns.c)
+target_include_directories(tcpip_ipv6_ndp_doh_mdns PRIVATE ${LIBERNT_HOST_SOURCE_ROOT})
+target_compile_options(tcpip_ipv6_ndp_doh_mdns PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer)
+target_link_options(tcpip_ipv6_ndp_doh_mdns PRIVATE -fsanitize=address,undefined)
+add_test(NAME tcpip.ipv6_ndp_doh_mdns COMMAND tcpip_ipv6_ndp_doh_mdns)

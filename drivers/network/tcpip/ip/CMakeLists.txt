@@ -46,7 +46,7 @@ list(APPEND SOURCE
     datagram/options.c
     datagram/udp.c)
 
-add_library(ip OBJECT ${SOURCE})
+add_library(ip OBJECT ${SOURCE} ipv6_ndp_dns.c)
 target_compile_definitions(ip PRIVATE NDIS60 NDIS_LEGACY_DRIVER=1)
 add_dependencies(ip bugcodes xdk)
 
