@@ -1,0 +1,5 @@
+@ stdcall HcsCloseComputeSystem(ptr)
+@ stdcall HcsCreateComputeSystem(wstr wstr ptr ptr ptr)
+@ stdcall HcsShutdownComputeSystem(ptr wstr ptr)
+@ stdcall HcsStartComputeSystem(ptr wstr ptr)
+@ stdcall HcsTerminateComputeSystem(ptr wstr ptr)
