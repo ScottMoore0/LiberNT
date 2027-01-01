@@ -787,6 +787,8 @@ NtfsFsdQueryInformation(
         Status = STATUS_INFO_LENGTH_MISMATCH;
     else if (Class != FilePositionInformation && NtfsVolumeDismountStarted(Query.VolCB))
         Status = STATUS_VOLUME_DISMOUNTED;
+    else if (Class == FileSfioReserveInformation || Class == FileSfioVolumeInformation)
+        Status = STATUS_INVALID_DEVICE_REQUEST;
     else if (Index == RTL_NUMBER_OF(NtfsQueries) ||
              (Class != FilePositionInformation && (Query.FileCB->IsVolumeOpen || !Query.FileCB->FileRec)))
         Status = STATUS_INVALID_PARAMETER;
