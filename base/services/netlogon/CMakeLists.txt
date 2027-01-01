@@ -9,6 +9,7 @@ list(APPEND SOURCE
     netlogon.c
     discovery.c
     krb5_codec.c
+    ad_join.c
     rpcserver.c
     precomp.h)
 
