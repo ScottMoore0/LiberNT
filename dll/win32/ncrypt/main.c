@@ -33,6 +33,7 @@
 #include "ncrypt_internal.h"
 #ifdef __LIBERNT__
 #include "keystore.h"
+#include "tpm2_ksp.h"
 #endif
 #include "wine/debug.h"
 
@@ -1302,7 +1303,13 @@ SECURITY_STATUS WINAPI NCryptOpenStorageProvider(NCRYPT_PROV_HANDLE *provider, c
 
     if (!provider) return NTE_INVALID_PARAMETER;
     *provider = 0;
-    if (name && !lstrcmpiW(name, MS_PLATFORM_KEY_STORAGE_PROVIDER)) return NTE_DEVICE_NOT_READY;
+    if (name && !lstrcmpiW(name, MS_PLATFORM_KEY_STORAGE_PROVIDER))
+    {
+        if (!Tpm2KspProbeDevice()) return NTE_DEVICE_NOT_READY;
+        provider_name = MS_PLATFORM_KEY_STORAGE_PROVIDER;
+        impl = NCRYPT_IMPL_HARDWARE_FLAG | NCRYPT_IMPL_HARDWARE_RNG_FLAG;
+    }
+    else 
     if (name && !lstrcmpiW(name, MS_SMART_CARD_KEY_STORAGE_PROVIDER))
     {
         provider_name = MS_SMART_CARD_KEY_STORAGE_PROVIDER;
