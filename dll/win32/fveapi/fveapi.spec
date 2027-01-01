@@ -1,0 +1,5 @@
+@ stdcall FveCloseVolume(ptr)
+@ stdcall FveGetStatusW(ptr ptr)
+@ stdcall FveLockVolume(ptr)
+@ stdcall FveOpenVolumeW(wstr long ptr)
+@ stdcall FveUnlockVolumeWithPassphraseW(ptr wstr)
