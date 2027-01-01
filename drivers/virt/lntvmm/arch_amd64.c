@@ -8,6 +8,8 @@
 #ifndef HOSTWDK_BUILD
 #include <ntddk.h>
 #include <intrin.h>
+#define NDEBUG
+#include <debug.h>
 #endif
 #include <string.h>
 #include <libernt/drivers/lntvmm.h>
@@ -68,6 +70,15 @@ uint32_t LntVmmDecodeVmxExit(uint32_t VmxExitReason)
 
 static PVOID LntSvmHostSaveVa = NULL;
 static PHYSICAL_ADDRESS LntSvmHostSavePa;
+static PVOID LntSvmIopmVa = NULL;
+static PHYSICAL_ADDRESS LntSvmIopmPa;
+static PVOID LntSvmMsrpmVa = NULL;
+static PHYSICAL_ADDRESS LntSvmMsrpmPa;
+static AMD_VMCB *LntSvmVmcbVa = NULL;
+static PHYSICAL_ADDRESS LntSvmVmcbPa;
+static LNTVMM_PT_PAGE *LntSvmPtPoolVa = NULL;
+static PHYSICAL_ADDRESS LntSvmPtPoolPa;
+static ULONG LntSvmLogCount = 0;
 
 void LntVmmArchQueryCapability(LNTVMM_CAPABILITY *Cap)
 {
@@ -111,14 +122,40 @@ static BOOLEAN LntSvmEnsureEnabled(void)
     PHYSICAL_ADDRESS MaxPa;
     uint64_t Efer;
 
+    MaxPa.QuadPart = -1LL;
     if (!LntSvmHostSaveVa)
     {
-        MaxPa.QuadPart = -1LL;
         LntSvmHostSaveVa = MmAllocateContiguousMemory(LNTVMM_PAGE_SIZE, MaxPa);
-        if (!LntSvmHostSaveVa)
-            return FALSE;
+        if (!LntSvmHostSaveVa) return FALSE;
         RtlZeroMemory(LntSvmHostSaveVa, LNTVMM_PAGE_SIZE);
         LntSvmHostSavePa = MmGetPhysicalAddress(LntSvmHostSaveVa);
+    }
+    if (!LntSvmIopmVa)
+    {
+        LntSvmIopmVa = MmAllocateContiguousMemory(LNTVMM_PAGE_SIZE * 3U, MaxPa);
+        if (!LntSvmIopmVa) return FALSE;
+        RtlFillMemory(LntSvmIopmVa, LNTVMM_PAGE_SIZE * 3U, 0xFF);
+        LntSvmIopmPa = MmGetPhysicalAddress(LntSvmIopmVa);
+    }
+    if (!LntSvmMsrpmVa)
+    {
+        LntSvmMsrpmVa = MmAllocateContiguousMemory(LNTVMM_PAGE_SIZE * 2U, MaxPa);
+        if (!LntSvmMsrpmVa) return FALSE;
+        RtlZeroMemory(LntSvmMsrpmVa, LNTVMM_PAGE_SIZE * 2U);
+        LntSvmMsrpmPa = MmGetPhysicalAddress(LntSvmMsrpmVa);
+    }
+    if (!LntSvmVmcbVa)
+    {
+        LntSvmVmcbVa = (AMD_VMCB *)MmAllocateContiguousMemory(sizeof(AMD_VMCB), MaxPa);
+        if (!LntSvmVmcbVa) return FALSE;
+        LntSvmVmcbPa = MmGetPhysicalAddress(LntSvmVmcbVa);
+    }
+    if (!LntSvmPtPoolVa)
+    {
+        LntSvmPtPoolVa = (LNTVMM_PT_PAGE *)MmAllocateContiguousMemory(
+            sizeof(LNTVMM_PT_PAGE) * LNTVMM_PT_POOL_PAGES, MaxPa);
+        if (!LntSvmPtPoolVa) return FALSE;
+        LntSvmPtPoolPa = MmGetPhysicalAddress(LntSvmPtPoolVa);
     }
 
     Efer = __readmsr(MSR_EFER);
@@ -133,7 +170,6 @@ int LntVmmArchRunVcpu(LNTVMM_PARTITION *Part, LNTVMM_VCPU *Vcpu, LNTVMM_EXIT_CON
     LNTVMM_CAPABILITY Cap;
     uint32_t Vector = 0;
 
-    UNREFERENCED_PARAMETER(Part);
     memset(ExitOut, 0, sizeof(*ExitOut));
     if (Vcpu->CancelRequested)
     {
@@ -149,33 +185,94 @@ int LntVmmArchRunVcpu(LNTVMM_PARTITION *Part, LNTVMM_VCPU *Vcpu, LNTVMM_EXIT_CON
     LntVmmArchQueryCapability(&Cap);
     if (Cap.HypervisorPresent && Cap.BackendType == LNTVMM_BACKEND_AMD_SVM && LntSvmEnsureEnabled())
     {
-        PHYSICAL_ADDRESS MaxPa;
-        AMD_VMCB *Vmcb;
+        PMDL Mdls[LNTVMM_MAX_GPA_REGIONS];
+        ULONG MdlCount = 0, r;
+        uint64_t NptRootPa = 0;
+        LNTVMM_SLAT_CTX Slat;
+        LNTVMM_MSR_STATE MsrState;
 
-        MaxPa.QuadPart = -1LL;
-        Vmcb = (AMD_VMCB *)MmAllocateContiguousMemory(sizeof(AMD_VMCB), MaxPa);
-        if (Vmcb)
+        RtlZeroMemory(Mdls, sizeof(Mdls));
+        if (Part && LntVmmSlatInit(&Slat, LntSvmPtPoolVa, (uint64_t)LntSvmPtPoolPa.QuadPart, 0U))
         {
-            PHYSICAL_ADDRESS VmcbPa = MmGetPhysicalAddress(Vmcb);
-            LNTVMM_MSR_STATE MsrState;
-            LntVmmMsrStateInit(&MsrState, Vcpu->VpIndex);
-            LntVmmVmcbInit(Vmcb, &Vcpu->Regs, 0);
-            (void)LntVmmVmcbInjectPendingIrq(Vmcb, Vcpu);
-            LntSvmRunGuest((uint64_t)VmcbPa.QuadPart, &Vcpu->Regs);
-            LntVmmVmcbSyncOut(Vmcb, &Vcpu->Regs, ExitOut);
-            if (ExitOut->ExitReason == LNTVMM_EXIT_IO_PORT)
+            for (r = 0; r < LNTVMM_MAX_GPA_REGIONS; ++r)
             {
-                (void)LntVmmDecodeSvmIoInfo(Vmcb->ExitInfo1,
-                                            &ExitOut->u.IoPort.PortNumber,
-                                            &ExitOut->u.IoPort.AccessSize,
-                                            &ExitOut->u.IoPort.IsWrite);
-                ExitOut->u.IoPort.Rax = Vcpu->Regs.Rax;
+                const LNTVMM_GPA_REGION *Reg = &Part->Regions[r];
+                PMDL Mdl;
+                PPFN_NUMBER Pfns;
+                SIZE_T Pages, p;
+
+                if (!Reg->InUse || Reg->SizeInBytes == 0 || Reg->SizeInBytes > (64ULL * 1024ULL * 1024ULL))
+                    continue;
+                Mdl = IoAllocateMdl((PVOID)(ULONG_PTR)Reg->HostVirtualAddress,
+                                    (ULONG)Reg->SizeInBytes, FALSE, FALSE, NULL);
+                if (!Mdl)
+                    continue;
+                _SEH2_TRY
+                {
+                    MmProbeAndLockPages(Mdl, UserMode, IoWriteAccess);
+                }
+                _SEH2_EXCEPT(EXCEPTION_EXECUTE_HANDLER)
+                {
+                    IoFreeMdl(Mdl);
+                    Mdl = NULL;
+                }
+                _SEH2_END;
+                if (!Mdl)
+                    continue;
+                Mdls[MdlCount++] = Mdl;
+                Pfns = MmGetMdlPfnArray(Mdl);
+                Pages = (SIZE_T)(Reg->SizeInBytes / LNTVMM_PAGE_SIZE);
+                for (p = 0; p < Pages; ++p)
+                {
+                    uint64_t Gpa = Reg->GuestPhysicalAddress + ((uint64_t)p * LNTVMM_PAGE_SIZE);
+                    uint64_t Hpa = ((uint64_t)Pfns[p]) << 12;
+                    if (!LntVmmSlatMapPage(&Slat, Gpa, Hpa, Reg->Flags))
+                        break;
+                }
             }
-            (void)LntVmmHandleExit(Vcpu, &MsrState, LNTVMM_MAX_VCPUS, ExitOut);
-            MmFreeContiguousMemory(Vmcb);
-            Vcpu->LastExit = *ExitOut;
-            return 1;
+            if (MdlCount > 0)
+                NptRootPa = (uint64_t)LntSvmPtPoolPa.QuadPart;
         }
+
+        LntVmmMsrStateInit(&MsrState, Vcpu->VpIndex);
+        LntVmmVmcbInit(LntSvmVmcbVa, &Vcpu->Regs, NptRootPa);
+        LntSvmVmcbVa->IopmBasePa = (uint64_t)LntSvmIopmPa.QuadPart;
+        LntSvmVmcbVa->MsrpmBasePa = (uint64_t)LntSvmMsrpmPa.QuadPart;
+        (void)LntVmmVmcbInjectPendingIrq(LntSvmVmcbVa, Vcpu);
+
+        {
+            KIRQL OldIrql;
+            KeRaiseIrql(HIGH_LEVEL, &OldIrql);
+            LntSvmRunGuest((uint64_t)LntSvmVmcbPa.QuadPart, &Vcpu->Regs);
+            KeLowerIrql(OldIrql);
+        }
+
+        if (LntSvmLogCount < 6U)
+        {
+            LntSvmLogCount++;
+            DPRINT1("LNTVMM: hardware AMD-V VMRUN #%lu exit=0x%I64x info1=0x%I64x info2=0x%I64x rip=0x%I64x npt=0x%I64x\n",
+                    LntSvmLogCount, LntSvmVmcbVa->ExitCode, LntSvmVmcbVa->ExitInfo1,
+                    LntSvmVmcbVa->ExitInfo2, LntSvmVmcbVa->Rip, NptRootPa);
+        }
+
+        LntVmmVmcbSyncOut(LntSvmVmcbVa, &Vcpu->Regs, ExitOut);
+        if (ExitOut->ExitReason == LNTVMM_EXIT_IO_PORT)
+        {
+            (void)LntVmmDecodeSvmIoInfo(LntSvmVmcbVa->ExitInfo1,
+                                        &ExitOut->u.IoPort.PortNumber,
+                                        &ExitOut->u.IoPort.AccessSize,
+                                        &ExitOut->u.IoPort.IsWrite);
+            ExitOut->u.IoPort.Rax = Vcpu->Regs.Rax;
+        }
+        (void)LntVmmHandleExit(Vcpu, &MsrState, LNTVMM_MAX_VCPUS, ExitOut);
+
+        for (r = 0; r < MdlCount; ++r)
+        {
+            MmUnlockPages(Mdls[r]);
+            IoFreeMdl(Mdls[r]);
+        }
+        Vcpu->LastExit = *ExitOut;
+        return 1;
     }
 
     ExitOut->ExitReason = LNTVMM_EXIT_HALT;

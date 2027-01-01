@@ -15,5 +15,6 @@ endif()
 
 add_library(lntvmm MODULE ${SOURCE})
 set_module_type(lntvmm kernelmodedriver)
+target_link_libraries(lntvmm ${PSEH_LIB})
 add_importlibs(lntvmm ntoskrnl hal)
 add_cd_file(TARGET lntvmm DESTINATION libernt/system32/drivers FOR all)

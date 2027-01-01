@@ -258,6 +258,25 @@ HRESULT WINAPI WHvRunVirtualProcessor(WHV_PARTITION_HANDLE Partition, UINT32 VpI
     Out->VpContext.InstructionLength = (uint8_t)Req.Exit.InstructionLength;
     Out->VpContext.Rip = Req.Exit.Rip;
     Out->VpContext.Rflags = Req.Exit.Rflags;
+    if (Req.Exit.ExitReason == LNTVMM_EXIT_IO_PORT)
+    {
+        Out->Payload[0] = Req.Exit.u.IoPort.PortNumber;
+        Out->Payload[1] = Req.Exit.u.IoPort.IsWrite;
+        Out->Payload[2] = Req.Exit.u.IoPort.Rax;
+        Out->Payload[3] = Req.Exit.u.IoPort.AccessSize;
+    }
+    else if (Req.Exit.ExitReason == LNTVMM_EXIT_MEMORY)
+    {
+        Out->Payload[0] = Req.Exit.u.Memory.Gpa;
+        Out->Payload[1] = Req.Exit.u.Memory.AccessType;
+    }
+    else if (Req.Exit.ExitReason == LNTVMM_EXIT_MSR)
+    {
+        Out->Payload[0] = Req.Exit.u.Msr.MsrNumber;
+        Out->Payload[1] = Req.Exit.u.Msr.IsWrite;
+        Out->Payload[2] = Req.Exit.u.Msr.Rax;
+        Out->Payload[3] = Req.Exit.u.Msr.Rdx;
+    }
     return S_OK;
 }
 

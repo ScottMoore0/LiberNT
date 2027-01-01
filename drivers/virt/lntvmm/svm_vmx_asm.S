@@ -38,9 +38,7 @@ LntSvmRunGuest:
     movq 120(%rdx), %r15
     movq 24(%rdx),  %rdx
 
-    vmload %rax
     vmrun  %rax
-    vmsave %rax
 
     /* Save guest GPRs back into Regs */
     xchgq (%rsp), %rdx  /* rdx = Regs, stack top = guest rdx */

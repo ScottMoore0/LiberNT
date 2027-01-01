@@ -208,10 +208,20 @@ void LntVmmVmcbInit(AMD_VMCB *Vmcb, const LNTVMM_VCPU_REGS *Regs, uint64_t NptRo
         Vmcb->NCr3 = NptRootPa;
     }
 
-    Vmcb->Cs.Selector = Regs->CsSelector;
-    Vmcb->Cs.Base     = Regs->CsBase;
-    Vmcb->Cs.Limit    = Regs->CsLimit;
-    Vmcb->Cs.Attrib   = 0x009B;
+    if (Regs->Efer & 0x500ULL)
+    {
+        Vmcb->Cs.Selector = 0x0008;
+        Vmcb->Cs.Base     = 0ULL;
+        Vmcb->Cs.Limit    = 0xFFFFFFFFU;
+        Vmcb->Cs.Attrib   = 0x029B;
+    }
+    else
+    {
+        Vmcb->Cs.Selector = Regs->CsSelector;
+        Vmcb->Cs.Base     = Regs->CsBase;
+        Vmcb->Cs.Limit    = Regs->CsLimit;
+        Vmcb->Cs.Attrib   = 0x009B;
+    }
 
     Vmcb->Ds.Selector = Regs->DsSelector; Vmcb->Ds.Base = Regs->DsBase; Vmcb->Ds.Limit = Regs->DsLimit; Vmcb->Ds.Attrib = 0x0093;
     Vmcb->Es.Selector = Regs->EsSelector; Vmcb->Es.Base = Regs->EsBase; Vmcb->Es.Limit = Regs->EsLimit; Vmcb->Es.Attrib = 0x0093;
@@ -220,6 +230,8 @@ void LntVmmVmcbInit(AMD_VMCB *Vmcb, const LNTVMM_VCPU_REGS *Regs, uint64_t NptRo
     Vmcb->Cr0    = Regs->Cr0;
     Vmcb->Cr3    = Regs->Cr3;
     Vmcb->Cr4    = Regs->Cr4;
+    Vmcb->Dr6    = 0xFFFF0FF0ULL;
+    Vmcb->Dr7    = 0x00000400ULL;
     Vmcb->Efer   = Regs->Efer | (1ULL << 12); /* SVME required inside guest EFER on AMD-V */
     Vmcb->Rflags = Regs->Rflags | 0x2ULL;
     Vmcb->Rip    = Regs->Rip;
@@ -255,6 +267,11 @@ void LntVmmVmcbSyncOut(const AMD_VMCB *Vmcb, LNTVMM_VCPU_REGS *Regs, LNTVMM_EXIT
         ExitOut->u.IoPort.IsWrite = (Vmcb->ExitInfo1 & 1U) ? 0U : 1U;
         ExitOut->u.IoPort.AccessSize = (uint8_t)((Vmcb->ExitInfo1 >> 4) & 0x7U);
         ExitOut->u.IoPort.Rax = Vmcb->Rax;
+        if (Vmcb->ExitInfo2 > Vmcb->Rip && (Vmcb->ExitInfo2 - Vmcb->Rip) <= 15)
+        {
+            ExitOut->InstructionLength = (uint32_t)(Vmcb->ExitInfo2 - Vmcb->Rip);
+            Regs->Rip = Vmcb->ExitInfo2;
+        }
     }
     else if (ExitOut->ExitReason == LNTVMM_EXIT_MSR)
     {
