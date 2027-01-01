@@ -30,6 +30,160 @@
 #include "native_stubs.h"
 
 #ifdef __LIBERNT__
+/* Complete remaining exported win32u GDI WoW64 thunks */
+W32KAPI ULONG_PTR WINAPI NtGdiAddEmbFontToDC( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiBRUSHOBJ_DeleteRbrush( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiBRUSHOBJ_hGetColorTransform( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiBRUSHOBJ_pvAllocRbrush( void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiBRUSHOBJ_pvGetRbrush( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiBRUSHOBJ_ulGetBrushColor( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiCLIPOBJ_bEnum( void *, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiCLIPOBJ_cEnumStart( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiCLIPOBJ_ppoGetPath( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiChangeGhostFont( void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiConsoleTextOut( void *, void *, ULONG_PTR, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiCreateColorTransform( void *, void *, void *, ULONG_PTR, void *, ULONG_PTR, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiD3dContextCreate( void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiD3dContextDestroy( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiD3dContextDestroyAll( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiD3dDrawPrimitives2( void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiD3dValidateTextureStageState( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdAddAttachedSurface( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdAlphaBlt( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdAttachSurface( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdBeginMoCompFrame( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdBlt( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdCanCreateD3DBuffer( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdCanCreateSurface( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdColorControl( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdCreateD3DBuffer( void *, void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdCreateDirectDrawObject( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdCreateMoComp( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdCreateSurface( void *, void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdCreateSurfaceEx( void *, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiDdCreateSurfaceObject( void *, void *, void *, void *, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiDdDeleteDirectDrawObject( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdDeleteSurfaceObject( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdDestroyD3DBuffer( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdDestroyMoComp( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdDestroySurface( void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiDdEndMoCompFrame( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdFlip( void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdFlipToGDISurface( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetAvailDriverMemory( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetBltStatus( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetDC( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetDriverInfo( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetDriverState( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetDxHandle( void *, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetFlipStatus( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetInternalMoCompInfo( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetMoCompBuffInfo( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetMoCompFormats( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetMoCompGuids( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdGetScanLine( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdLock( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdLockD3D( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdQueryDirectDrawObject( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdQueryMoCompStatus( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdReenableDirectDrawObject( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdReleaseDC( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdRenderMoComp( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdResetVisrgn( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdSetColorKey( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdSetExclusiveMode( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdSetGammaRamp( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdSetOverlayPosition( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdUnattachSurface( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdUnlock( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdUnlockD3D( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdUpdateOverlay( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDdWaitForVerticalBlank( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpAcquireNotification( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpCanCreateVideoPort( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpColorControl( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpCreateVideoPort( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpDestroyVideoPort( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpFlipVideoPort( void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpGetVideoPortBandwidth( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpGetVideoPortConnectInfo( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpGetVideoPortField( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpGetVideoPortFlipStatus( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpGetVideoPortInputFormats( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpGetVideoPortLine( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpGetVideoPortOutputFormats( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpGetVideoSignalStatus( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpReleaseNotification( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpUpdateVideoPort( void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDvpWaitForVideoPortSync( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiDxgGenericThunk( void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngAlphaBlend( void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngAssociateSurface( void *, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngBitBlt( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngCheckAbort( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngComputeGlyphSet( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngCopyBits( void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngCreateBitmap( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngCreateClip( void );
+W32KAPI ULONG_PTR WINAPI NtGdiEngCreateDeviceBitmap( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngCreateDeviceSurface( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngCreatePalette( ULONG_PTR, ULONG_PTR, void *, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngDeleteClip( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngDeletePalette( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngDeletePath( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngDeleteSurface( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngEraseSurface( void *, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngFillPath( void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngGradientFill( void *, void *, void *, void *, ULONG_PTR, void *, ULONG_PTR, void *, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngLineTo( void *, void *, void *, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngLockSurface( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngMarkBandingSurface( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngPaint( void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngPlgBlt( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngStretchBlt( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngStretchBltROP( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, ULONG_PTR, void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngStrokeAndFillPath( void *, void *, void *, void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngStrokePath( void *, void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngTextOut( void *, void *, void *, void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEngTransparentBlt( void *, void *, void *, void *, void *, void *, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiEngUnlockSurface( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEnumFontChunk( void *, void *, ULONG_PTR, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiEnumFontOpen( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR, void *, ULONG_PTR, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiFONTOBJ_cGetAllGlyphHandles( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiFONTOBJ_cGetGlyphs( void *, ULONG_PTR, ULONG_PTR, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiFONTOBJ_pQueryGlyphAttrs( void *, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiFONTOBJ_pfdg( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiFONTOBJ_pifi( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiFONTOBJ_pvTrueTypeFontFile( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiFONTOBJ_pxoGetXform( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiFONTOBJ_vGetInfo( void *, ULONG_PTR, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiFullscreenControl( ULONG_PTR, void *, ULONG_PTR, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiGetEmbUFI( void *, void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiGetUFI( void *, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiGetUFIPathname( void *, void *, void *, void *, ULONG_PTR, void *, void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiGetWidthTable( void *, ULONG_PTR, void *, ULONG_PTR, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiHT_Get8BPPFormatPalette( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiHT_Get8BPPMaskPalette( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiPATHOBJ_bEnum( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiPATHOBJ_bEnumClipLines( void *, ULONG_PTR, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiPATHOBJ_vEnumStart( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiPATHOBJ_vEnumStartClipLines( void *, void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiPATHOBJ_vGetBounds( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiPolyTextOutW( void *, void *, ULONG_PTR, ULONG_PTR );
+W32KAPI ULONG_PTR WINAPI NtGdiSTROBJ_bEnum( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiSTROBJ_bEnumPositionsOnly( void *, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiSTROBJ_bGetAdvanceWidths( void *, ULONG_PTR, ULONG_PTR, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiSTROBJ_dwGetCodePage( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiSTROBJ_vEnumStart( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiSetPUMPDOBJ( void *, ULONG_PTR, void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiXFORMOBJ_bApplyXform( void *, void *, ULONG_PTR, ULONG_PTR, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiXFORMOBJ_iGetXform( void *, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiXLATEOBJ_cGetPalette( void *, ULONG_PTR, ULONG_PTR, void * );
+W32KAPI ULONG_PTR WINAPI NtGdiXLATEOBJ_hGetColorTransform( void * );
+W32KAPI ULONG_PTR WINAPI NtGdiXLATEOBJ_iXlate( void *, ULONG_PTR );
+#endif
+
+#ifdef __LIBERNT__
 W32KAPI BOOL WINAPI NtGdiAddRemoteFontToDC( HDC hdc, void *buffer, ULONG size, void *ufi );
 W32KAPI BOOL WINAPI NtGdiAddRemoteMMInstanceToDC( HDC hdc, void *dv, ULONG size );
 W32KAPI BOOL WINAPI NtGdiAnyLinkedFonts( void );
@@ -3902,4 +4056,1415 @@ NTSTATUS WINAPI wow64_NtGdiUpdateTransform( UINT *args )
 
     return NtGdiUpdateTransform( hdc );
 }
+#endif
+
+#ifdef __LIBERNT__
+NTSTATUS WINAPI wow64_NtGdiAddEmbFontToDC( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiAddEmbFontToDC)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiAddEmbFontToDC)(void *)NtGdiAddEmbFontToDC)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiBRUSHOBJ_DeleteRbrush( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiBRUSHOBJ_DeleteRbrush)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiBRUSHOBJ_DeleteRbrush)(void *)NtGdiBRUSHOBJ_DeleteRbrush)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiBRUSHOBJ_hGetColorTransform( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiBRUSHOBJ_hGetColorTransform)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiBRUSHOBJ_hGetColorTransform)(void *)NtGdiBRUSHOBJ_hGetColorTransform)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiBRUSHOBJ_pvAllocRbrush( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiBRUSHOBJ_pvAllocRbrush)( void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiBRUSHOBJ_pvAllocRbrush)(void *)NtGdiBRUSHOBJ_pvAllocRbrush)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiBRUSHOBJ_pvGetRbrush( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiBRUSHOBJ_pvGetRbrush)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiBRUSHOBJ_pvGetRbrush)(void *)NtGdiBRUSHOBJ_pvGetRbrush)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiBRUSHOBJ_ulGetBrushColor( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiBRUSHOBJ_ulGetBrushColor)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiBRUSHOBJ_ulGetBrushColor)(void *)NtGdiBRUSHOBJ_ulGetBrushColor)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiCLIPOBJ_bEnum( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiCLIPOBJ_bEnum)( void *, ULONG_PTR, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiCLIPOBJ_bEnum)(void *)NtGdiCLIPOBJ_bEnum)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiCLIPOBJ_cEnumStart( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiCLIPOBJ_cEnumStart)( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    ULONG_PTR a4 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiCLIPOBJ_cEnumStart)(void *)NtGdiCLIPOBJ_cEnumStart)( a0, a1, a2, a3, a4 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiCLIPOBJ_ppoGetPath( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiCLIPOBJ_ppoGetPath)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiCLIPOBJ_ppoGetPath)(void *)NtGdiCLIPOBJ_ppoGetPath)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiChangeGhostFont( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiChangeGhostFont)( void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiChangeGhostFont)(void *)NtGdiChangeGhostFont)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiConsoleTextOut( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiConsoleTextOut)( void *, void *, ULONG_PTR, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    void *a3 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiConsoleTextOut)(void *)NtGdiConsoleTextOut)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiCreateColorTransform( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiCreateColorTransform)( void *, void *, void *, ULONG_PTR, void *, ULONG_PTR, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    void *a4 = get_ptr( &args );
+    ULONG_PTR a5 = get_ulong( &args );
+    void *a6 = get_ptr( &args );
+    ULONG_PTR a7 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiCreateColorTransform)(void *)NtGdiCreateColorTransform)( a0, a1, a2, a3, a4, a5, a6, a7 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiD3dContextCreate( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiD3dContextCreate)( void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiD3dContextCreate)(void *)NtGdiD3dContextCreate)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiD3dContextDestroy( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiD3dContextDestroy)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiD3dContextDestroy)(void *)NtGdiD3dContextDestroy)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiD3dContextDestroyAll( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiD3dContextDestroyAll)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiD3dContextDestroyAll)(void *)NtGdiD3dContextDestroyAll)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiD3dDrawPrimitives2( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiD3dDrawPrimitives2)( void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiD3dDrawPrimitives2)(void *)NtGdiD3dDrawPrimitives2)( a0, a1, a2, a3, a4, a5, a6 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiD3dValidateTextureStageState( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiD3dValidateTextureStageState)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiD3dValidateTextureStageState)(void *)NtGdiD3dValidateTextureStageState)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdAddAttachedSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdAddAttachedSurface)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdAddAttachedSurface)(void *)NtGdiDdAddAttachedSurface)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdAlphaBlt( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdAlphaBlt)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdAlphaBlt)(void *)NtGdiDdAlphaBlt)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdAttachSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdAttachSurface)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdAttachSurface)(void *)NtGdiDdAttachSurface)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdBeginMoCompFrame( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdBeginMoCompFrame)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdBeginMoCompFrame)(void *)NtGdiDdBeginMoCompFrame)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdBlt( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdBlt)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdBlt)(void *)NtGdiDdBlt)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdCanCreateD3DBuffer( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdCanCreateD3DBuffer)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdCanCreateD3DBuffer)(void *)NtGdiDdCanCreateD3DBuffer)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdCanCreateSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdCanCreateSurface)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdCanCreateSurface)(void *)NtGdiDdCanCreateSurface)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdColorControl( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdColorControl)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdColorControl)(void *)NtGdiDdColorControl)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdCreateD3DBuffer( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdCreateD3DBuffer)( void *, void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdCreateD3DBuffer)(void *)NtGdiDdCreateD3DBuffer)( a0, a1, a2, a3, a4, a5, a6, a7 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdCreateDirectDrawObject( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdCreateDirectDrawObject)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdCreateDirectDrawObject)(void *)NtGdiDdCreateDirectDrawObject)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdCreateMoComp( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdCreateMoComp)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdCreateMoComp)(void *)NtGdiDdCreateMoComp)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdCreateSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdCreateSurface)( void *, void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdCreateSurface)(void *)NtGdiDdCreateSurface)( a0, a1, a2, a3, a4, a5, a6, a7 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdCreateSurfaceEx( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdCreateSurfaceEx)( void *, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiDdCreateSurfaceEx)(void *)NtGdiDdCreateSurfaceEx)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdCreateSurfaceObject( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdCreateSurfaceObject)( void *, void *, void *, void *, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    ULONG_PTR a5 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiDdCreateSurfaceObject)(void *)NtGdiDdCreateSurfaceObject)( a0, a1, a2, a3, a4, a5 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdDeleteDirectDrawObject( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdDeleteDirectDrawObject)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdDeleteDirectDrawObject)(void *)NtGdiDdDeleteDirectDrawObject)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdDeleteSurfaceObject( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdDeleteSurfaceObject)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdDeleteSurfaceObject)(void *)NtGdiDdDeleteSurfaceObject)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdDestroyD3DBuffer( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdDestroyD3DBuffer)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdDestroyD3DBuffer)(void *)NtGdiDdDestroyD3DBuffer)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdDestroyMoComp( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdDestroyMoComp)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdDestroyMoComp)(void *)NtGdiDdDestroyMoComp)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdDestroySurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdDestroySurface)( void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiDdDestroySurface)(void *)NtGdiDdDestroySurface)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdEndMoCompFrame( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdEndMoCompFrame)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdEndMoCompFrame)(void *)NtGdiDdEndMoCompFrame)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdFlip( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdFlip)( void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdFlip)(void *)NtGdiDdFlip)( a0, a1, a2, a3, a4 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdFlipToGDISurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdFlipToGDISurface)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdFlipToGDISurface)(void *)NtGdiDdFlipToGDISurface)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetAvailDriverMemory( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetAvailDriverMemory)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetAvailDriverMemory)(void *)NtGdiDdGetAvailDriverMemory)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetBltStatus( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetBltStatus)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetBltStatus)(void *)NtGdiDdGetBltStatus)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetDC( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetDC)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetDC)(void *)NtGdiDdGetDC)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetDriverInfo( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetDriverInfo)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetDriverInfo)(void *)NtGdiDdGetDriverInfo)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetDriverState( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetDriverState)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetDriverState)(void *)NtGdiDdGetDriverState)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetDxHandle( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetDxHandle)( void *, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetDxHandle)(void *)NtGdiDdGetDxHandle)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetFlipStatus( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetFlipStatus)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetFlipStatus)(void *)NtGdiDdGetFlipStatus)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetInternalMoCompInfo( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetInternalMoCompInfo)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetInternalMoCompInfo)(void *)NtGdiDdGetInternalMoCompInfo)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetMoCompBuffInfo( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetMoCompBuffInfo)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetMoCompBuffInfo)(void *)NtGdiDdGetMoCompBuffInfo)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetMoCompFormats( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetMoCompFormats)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetMoCompFormats)(void *)NtGdiDdGetMoCompFormats)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetMoCompGuids( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetMoCompGuids)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetMoCompGuids)(void *)NtGdiDdGetMoCompGuids)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdGetScanLine( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdGetScanLine)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdGetScanLine)(void *)NtGdiDdGetScanLine)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdLock( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdLock)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdLock)(void *)NtGdiDdLock)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdLockD3D( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdLockD3D)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdLockD3D)(void *)NtGdiDdLockD3D)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdQueryDirectDrawObject( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdQueryDirectDrawObject)( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    void *a9 = get_ptr( &args );
+    void *a10 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdQueryDirectDrawObject)(void *)NtGdiDdQueryDirectDrawObject)( a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdQueryMoCompStatus( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdQueryMoCompStatus)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdQueryMoCompStatus)(void *)NtGdiDdQueryMoCompStatus)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdReenableDirectDrawObject( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdReenableDirectDrawObject)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdReenableDirectDrawObject)(void *)NtGdiDdReenableDirectDrawObject)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdReleaseDC( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdReleaseDC)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdReleaseDC)(void *)NtGdiDdReleaseDC)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdRenderMoComp( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdRenderMoComp)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdRenderMoComp)(void *)NtGdiDdRenderMoComp)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdResetVisrgn( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdResetVisrgn)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdResetVisrgn)(void *)NtGdiDdResetVisrgn)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdSetColorKey( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdSetColorKey)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdSetColorKey)(void *)NtGdiDdSetColorKey)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdSetExclusiveMode( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdSetExclusiveMode)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdSetExclusiveMode)(void *)NtGdiDdSetExclusiveMode)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdSetGammaRamp( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdSetGammaRamp)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdSetGammaRamp)(void *)NtGdiDdSetGammaRamp)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdSetOverlayPosition( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdSetOverlayPosition)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdSetOverlayPosition)(void *)NtGdiDdSetOverlayPosition)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdUnattachSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdUnattachSurface)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdUnattachSurface)(void *)NtGdiDdUnattachSurface)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdUnlock( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdUnlock)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdUnlock)(void *)NtGdiDdUnlock)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdUnlockD3D( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdUnlockD3D)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdUnlockD3D)(void *)NtGdiDdUnlockD3D)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdUpdateOverlay( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdUpdateOverlay)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdUpdateOverlay)(void *)NtGdiDdUpdateOverlay)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDdWaitForVerticalBlank( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDdWaitForVerticalBlank)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDdWaitForVerticalBlank)(void *)NtGdiDdWaitForVerticalBlank)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpAcquireNotification( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpAcquireNotification)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpAcquireNotification)(void *)NtGdiDvpAcquireNotification)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpCanCreateVideoPort( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpCanCreateVideoPort)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpCanCreateVideoPort)(void *)NtGdiDvpCanCreateVideoPort)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpColorControl( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpColorControl)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpColorControl)(void *)NtGdiDvpColorControl)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpCreateVideoPort( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpCreateVideoPort)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpCreateVideoPort)(void *)NtGdiDvpCreateVideoPort)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpDestroyVideoPort( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpDestroyVideoPort)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpDestroyVideoPort)(void *)NtGdiDvpDestroyVideoPort)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpFlipVideoPort( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpFlipVideoPort)( void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpFlipVideoPort)(void *)NtGdiDvpFlipVideoPort)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpGetVideoPortBandwidth( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpGetVideoPortBandwidth)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpGetVideoPortBandwidth)(void *)NtGdiDvpGetVideoPortBandwidth)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpGetVideoPortConnectInfo( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpGetVideoPortConnectInfo)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpGetVideoPortConnectInfo)(void *)NtGdiDvpGetVideoPortConnectInfo)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpGetVideoPortField( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpGetVideoPortField)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpGetVideoPortField)(void *)NtGdiDvpGetVideoPortField)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpGetVideoPortFlipStatus( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpGetVideoPortFlipStatus)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpGetVideoPortFlipStatus)(void *)NtGdiDvpGetVideoPortFlipStatus)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpGetVideoPortInputFormats( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpGetVideoPortInputFormats)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpGetVideoPortInputFormats)(void *)NtGdiDvpGetVideoPortInputFormats)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpGetVideoPortLine( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpGetVideoPortLine)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpGetVideoPortLine)(void *)NtGdiDvpGetVideoPortLine)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpGetVideoPortOutputFormats( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpGetVideoPortOutputFormats)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpGetVideoPortOutputFormats)(void *)NtGdiDvpGetVideoPortOutputFormats)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpGetVideoSignalStatus( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpGetVideoSignalStatus)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpGetVideoSignalStatus)(void *)NtGdiDvpGetVideoSignalStatus)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpReleaseNotification( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpReleaseNotification)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpReleaseNotification)(void *)NtGdiDvpReleaseNotification)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpUpdateVideoPort( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpUpdateVideoPort)( void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpUpdateVideoPort)(void *)NtGdiDvpUpdateVideoPort)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDvpWaitForVideoPortSync( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDvpWaitForVideoPortSync)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDvpWaitForVideoPortSync)(void *)NtGdiDvpWaitForVideoPortSync)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiDxgGenericThunk( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiDxgGenericThunk)( void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiDxgGenericThunk)(void *)NtGdiDxgGenericThunk)( a0, a1, a2, a3, a4, a5 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngAlphaBlend( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngAlphaBlend)( void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngAlphaBlend)(void *)NtGdiEngAlphaBlend)( a0, a1, a2, a3, a4, a5, a6 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngAssociateSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngAssociateSurface)( void *, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngAssociateSurface)(void *)NtGdiEngAssociateSurface)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngBitBlt( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngBitBlt)( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    void *a9 = get_ptr( &args );
+    void *a10 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngBitBlt)(void *)NtGdiEngBitBlt)( a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngCheckAbort( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngCheckAbort)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngCheckAbort)(void *)NtGdiEngCheckAbort)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngComputeGlyphSet( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngComputeGlyphSet)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngComputeGlyphSet)(void *)NtGdiEngComputeGlyphSet)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngCopyBits( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngCopyBits)( void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngCopyBits)(void *)NtGdiEngCopyBits)( a0, a1, a2, a3, a4, a5 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngCreateBitmap( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngCreateBitmap)( ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, void * );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    ULONG_PTR a4 = get_ulong( &args );
+    void *a5 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngCreateBitmap)(void *)NtGdiEngCreateBitmap)( a0, a1, a2, a3, a4, a5 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngCreateClip( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngCreateClip)( void );
+    (void)args;
+    return (NTSTATUS)((PFN_NtGdiEngCreateClip)(void *)NtGdiEngCreateClip)(  );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngCreateDeviceBitmap( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngCreateDeviceBitmap)( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngCreateDeviceBitmap)(void *)NtGdiEngCreateDeviceBitmap)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngCreateDeviceSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngCreateDeviceSurface)( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngCreateDeviceSurface)(void *)NtGdiEngCreateDeviceSurface)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngCreatePalette( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngCreatePalette)( ULONG_PTR, ULONG_PTR, void *, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    ULONG_PTR a0 = get_ulong( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    void *a2 = get_ptr( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    ULONG_PTR a4 = get_ulong( &args );
+    ULONG_PTR a5 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngCreatePalette)(void *)NtGdiEngCreatePalette)( a0, a1, a2, a3, a4, a5 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngDeleteClip( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngDeleteClip)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngDeleteClip)(void *)NtGdiEngDeleteClip)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngDeletePalette( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngDeletePalette)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngDeletePalette)(void *)NtGdiEngDeletePalette)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngDeletePath( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngDeletePath)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngDeletePath)(void *)NtGdiEngDeletePath)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngDeleteSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngDeleteSurface)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngDeleteSurface)(void *)NtGdiEngDeleteSurface)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngEraseSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngEraseSurface)( void *, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngEraseSurface)(void *)NtGdiEngEraseSurface)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngFillPath( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngFillPath)( void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngFillPath)(void *)NtGdiEngFillPath)( a0, a1, a2, a3, a4, a5, a6 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngGradientFill( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngGradientFill)( void *, void *, void *, void *, ULONG_PTR, void *, ULONG_PTR, void *, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    ULONG_PTR a4 = get_ulong( &args );
+    void *a5 = get_ptr( &args );
+    ULONG_PTR a6 = get_ulong( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    ULONG_PTR a9 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngGradientFill)(void *)NtGdiEngGradientFill)( a0, a1, a2, a3, a4, a5, a6, a7, a8, a9 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngLineTo( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngLineTo)( void *, void *, void *, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    ULONG_PTR a4 = get_ulong( &args );
+    ULONG_PTR a5 = get_ulong( &args );
+    ULONG_PTR a6 = get_ulong( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngLineTo)(void *)NtGdiEngLineTo)( a0, a1, a2, a3, a4, a5, a6, a7, a8 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngLockSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngLockSurface)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngLockSurface)(void *)NtGdiEngLockSurface)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngMarkBandingSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngMarkBandingSurface)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngMarkBandingSurface)(void *)NtGdiEngMarkBandingSurface)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngPaint( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngPaint)( void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngPaint)(void *)NtGdiEngPaint)( a0, a1, a2, a3, a4 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngPlgBlt( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngPlgBlt)( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    void *a9 = get_ptr( &args );
+    ULONG_PTR a10 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngPlgBlt)(void *)NtGdiEngPlgBlt)( a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngStretchBlt( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngStretchBlt)( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    void *a9 = get_ptr( &args );
+    ULONG_PTR a10 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngStretchBlt)(void *)NtGdiEngStretchBlt)( a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngStretchBltROP( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngStretchBltROP)( void *, void *, void *, void *, void *, void *, void *, void *, void *, void *, ULONG_PTR, void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    void *a9 = get_ptr( &args );
+    ULONG_PTR a10 = get_ulong( &args );
+    void *a11 = get_ptr( &args );
+    ULONG_PTR a12 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngStretchBltROP)(void *)NtGdiEngStretchBltROP)( a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngStrokeAndFillPath( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngStrokeAndFillPath)( void *, void *, void *, void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    void *a9 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngStrokeAndFillPath)(void *)NtGdiEngStrokeAndFillPath)( a0, a1, a2, a3, a4, a5, a6, a7, a8, a9 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngStrokePath( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngStrokePath)( void *, void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngStrokePath)(void *)NtGdiEngStrokePath)( a0, a1, a2, a3, a4, a5, a6, a7 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngTextOut( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngTextOut)( void *, void *, void *, void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    void *a9 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngTextOut)(void *)NtGdiEngTextOut)( a0, a1, a2, a3, a4, a5, a6, a7, a8, a9 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngTransparentBlt( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngTransparentBlt)( void *, void *, void *, void *, void *, void *, ULONG_PTR, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    ULONG_PTR a6 = get_ulong( &args );
+    ULONG_PTR a7 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiEngTransparentBlt)(void *)NtGdiEngTransparentBlt)( a0, a1, a2, a3, a4, a5, a6, a7 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEngUnlockSurface( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEngUnlockSurface)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEngUnlockSurface)(void *)NtGdiEngUnlockSurface)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEnumFontChunk( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEnumFontChunk)( void *, void *, ULONG_PTR, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEnumFontChunk)(void *)NtGdiEnumFontChunk)( a0, a1, a2, a3, a4 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiEnumFontOpen( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiEnumFontOpen)( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR, void *, ULONG_PTR, void * );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    void *a4 = get_ptr( &args );
+    ULONG_PTR a5 = get_ulong( &args );
+    void *a6 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiEnumFontOpen)(void *)NtGdiEnumFontOpen)( a0, a1, a2, a3, a4, a5, a6 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiFONTOBJ_cGetAllGlyphHandles( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiFONTOBJ_cGetAllGlyphHandles)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiFONTOBJ_cGetAllGlyphHandles)(void *)NtGdiFONTOBJ_cGetAllGlyphHandles)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiFONTOBJ_cGetGlyphs( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiFONTOBJ_cGetGlyphs)( void *, ULONG_PTR, ULONG_PTR, void *, void * );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiFONTOBJ_cGetGlyphs)(void *)NtGdiFONTOBJ_cGetGlyphs)( a0, a1, a2, a3, a4 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiFONTOBJ_pQueryGlyphAttrs( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiFONTOBJ_pQueryGlyphAttrs)( void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiFONTOBJ_pQueryGlyphAttrs)(void *)NtGdiFONTOBJ_pQueryGlyphAttrs)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiFONTOBJ_pfdg( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiFONTOBJ_pfdg)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiFONTOBJ_pfdg)(void *)NtGdiFONTOBJ_pfdg)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiFONTOBJ_pifi( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiFONTOBJ_pifi)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiFONTOBJ_pifi)(void *)NtGdiFONTOBJ_pifi)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiFONTOBJ_pvTrueTypeFontFile( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiFONTOBJ_pvTrueTypeFontFile)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiFONTOBJ_pvTrueTypeFontFile)(void *)NtGdiFONTOBJ_pvTrueTypeFontFile)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiFONTOBJ_pxoGetXform( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiFONTOBJ_pxoGetXform)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiFONTOBJ_pxoGetXform)(void *)NtGdiFONTOBJ_pxoGetXform)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiFONTOBJ_vGetInfo( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiFONTOBJ_vGetInfo)( void *, ULONG_PTR, void * );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiFONTOBJ_vGetInfo)(void *)NtGdiFONTOBJ_vGetInfo)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiFullscreenControl( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiFullscreenControl)( ULONG_PTR, void *, ULONG_PTR, void *, void * );
+    ULONG_PTR a0 = get_ulong( &args );
+    void *a1 = get_ptr( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiFullscreenControl)(void *)NtGdiFullscreenControl)( a0, a1, a2, a3, a4 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetEmbUFI( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiGetEmbUFI)( void *, void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiGetEmbUFI)(void *)NtGdiGetEmbUFI)( a0, a1, a2, a3, a4, a5, a6 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetUFI( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiGetUFI)( void *, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiGetUFI)(void *)NtGdiGetUFI)( a0, a1, a2, a3, a4, a5 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetUFIPathname( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiGetUFIPathname)( void *, void *, void *, void *, ULONG_PTR, void *, void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    ULONG_PTR a4 = get_ulong( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    void *a7 = get_ptr( &args );
+    void *a8 = get_ptr( &args );
+    void *a9 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiGetUFIPathname)(void *)NtGdiGetUFIPathname)( a0, a1, a2, a3, a4, a5, a6, a7, a8, a9 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiGetWidthTable( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiGetWidthTable)( void *, ULONG_PTR, void *, ULONG_PTR, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    void *a2 = get_ptr( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    void *a4 = get_ptr( &args );
+    void *a5 = get_ptr( &args );
+    void *a6 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiGetWidthTable)(void *)NtGdiGetWidthTable)( a0, a1, a2, a3, a4, a5, a6 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiHT_Get8BPPFormatPalette( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiHT_Get8BPPFormatPalette)( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiHT_Get8BPPFormatPalette)(void *)NtGdiHT_Get8BPPFormatPalette)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiHT_Get8BPPMaskPalette( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiHT_Get8BPPMaskPalette)( void *, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    ULONG_PTR a4 = get_ulong( &args );
+    ULONG_PTR a5 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiHT_Get8BPPMaskPalette)(void *)NtGdiHT_Get8BPPMaskPalette)( a0, a1, a2, a3, a4, a5 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiPATHOBJ_bEnum( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiPATHOBJ_bEnum)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiPATHOBJ_bEnum)(void *)NtGdiPATHOBJ_bEnum)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiPATHOBJ_bEnumClipLines( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiPATHOBJ_bEnumClipLines)( void *, ULONG_PTR, void * );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiPATHOBJ_bEnumClipLines)(void *)NtGdiPATHOBJ_bEnumClipLines)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiPATHOBJ_vEnumStart( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiPATHOBJ_vEnumStart)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiPATHOBJ_vEnumStart)(void *)NtGdiPATHOBJ_vEnumStart)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiPATHOBJ_vEnumStartClipLines( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiPATHOBJ_vEnumStartClipLines)( void *, void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiPATHOBJ_vEnumStartClipLines)(void *)NtGdiPATHOBJ_vEnumStartClipLines)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiPATHOBJ_vGetBounds( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiPATHOBJ_vGetBounds)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiPATHOBJ_vGetBounds)(void *)NtGdiPATHOBJ_vGetBounds)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiPolyTextOutW( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiPolyTextOutW)( void *, void *, ULONG_PTR, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiPolyTextOutW)(void *)NtGdiPolyTextOutW)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSTROBJ_bEnum( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiSTROBJ_bEnum)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiSTROBJ_bEnum)(void *)NtGdiSTROBJ_bEnum)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSTROBJ_bEnumPositionsOnly( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiSTROBJ_bEnumPositionsOnly)( void *, void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    void *a2 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiSTROBJ_bEnumPositionsOnly)(void *)NtGdiSTROBJ_bEnumPositionsOnly)( a0, a1, a2 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSTROBJ_bGetAdvanceWidths( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiSTROBJ_bGetAdvanceWidths)( void *, ULONG_PTR, ULONG_PTR, void * );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    void *a3 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiSTROBJ_bGetAdvanceWidths)(void *)NtGdiSTROBJ_bGetAdvanceWidths)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSTROBJ_dwGetCodePage( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiSTROBJ_dwGetCodePage)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiSTROBJ_dwGetCodePage)(void *)NtGdiSTROBJ_dwGetCodePage)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSTROBJ_vEnumStart( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiSTROBJ_vEnumStart)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiSTROBJ_vEnumStart)(void *)NtGdiSTROBJ_vEnumStart)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiSetPUMPDOBJ( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiSetPUMPDOBJ)( void *, ULONG_PTR, void *, void * );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    void *a2 = get_ptr( &args );
+    void *a3 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiSetPUMPDOBJ)(void *)NtGdiSetPUMPDOBJ)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiXFORMOBJ_bApplyXform( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiXFORMOBJ_bApplyXform)( void *, void *, ULONG_PTR, ULONG_PTR, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    ULONG_PTR a3 = get_ulong( &args );
+    void *a4 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiXFORMOBJ_bApplyXform)(void *)NtGdiXFORMOBJ_bApplyXform)( a0, a1, a2, a3, a4 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiXFORMOBJ_iGetXform( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiXFORMOBJ_iGetXform)( void *, void * );
+    void *a0 = get_ptr( &args );
+    void *a1 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiXFORMOBJ_iGetXform)(void *)NtGdiXFORMOBJ_iGetXform)( a0, a1 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiXLATEOBJ_cGetPalette( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiXLATEOBJ_cGetPalette)( void *, ULONG_PTR, ULONG_PTR, void * );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    ULONG_PTR a2 = get_ulong( &args );
+    void *a3 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiXLATEOBJ_cGetPalette)(void *)NtGdiXLATEOBJ_cGetPalette)( a0, a1, a2, a3 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiXLATEOBJ_hGetColorTransform( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiXLATEOBJ_hGetColorTransform)( void * );
+    void *a0 = get_ptr( &args );
+    return (NTSTATUS)((PFN_NtGdiXLATEOBJ_hGetColorTransform)(void *)NtGdiXLATEOBJ_hGetColorTransform)( a0 );
+}
+
+NTSTATUS WINAPI wow64_NtGdiXLATEOBJ_iXlate( UINT *args )
+{
+    typedef ULONG_PTR (WINAPI *PFN_NtGdiXLATEOBJ_iXlate)( void *, ULONG_PTR );
+    void *a0 = get_ptr( &args );
+    ULONG_PTR a1 = get_ulong( &args );
+    return (NTSTATUS)((PFN_NtGdiXLATEOBJ_iXlate)(void *)NtGdiXLATEOBJ_iXlate)( a0, a1 );
+}
+
 #endif
