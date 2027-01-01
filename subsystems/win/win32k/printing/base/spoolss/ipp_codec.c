@@ -79,3 +79,100 @@ int IppDecodeResponseHeader(const uint8_t *Data, size_t Len, IPP_RESPONSE_HDR *O
                      ((uint32_t)Data[6] << 8) | Data[7];
     return (Out->VersionMajor >= 1U && Out->VersionMajor <= 2U) ? 1 : 0;
 }
+
+int IppParseResponseAttributes(const uint8_t *Data, size_t Len, IPP_PARSED_ATTRS *Out)
+{
+    size_t Pos = 8U;
+    char LastName[64];
+    int SawEnd = 0;
+
+    if (!Data || !Out || Len < 9U)
+        return 0;
+
+    memset(Out, 0, sizeof(*Out));
+    LastName[0] = '\0';
+    if (!IppDecodeResponseHeader(Data, Len, &Out->Header))
+        return 0;
+
+    while (Pos < Len)
+    {
+        uint8_t Tag = Data[Pos++];
+        uint16_t NLen;
+        uint16_t VLen;
+        const uint8_t *NamePtr;
+        const uint8_t *ValPtr;
+
+        if (Tag == IPP_TAG_END_OF_ATTRS)
+        {
+            SawEnd = 1;
+            break;
+        }
+        /* Group delimiter tags 0x01..0x0F carry no name/value payload */
+        if (Tag <= 0x0FU)
+        {
+            LastName[0] = '\0';
+            continue;
+        }
+        if (Len - Pos < 2U)
+            return 0;
+        NLen = (uint16_t)(((uint16_t)Data[Pos] << 8) | Data[Pos + 1U]);
+        Pos += 2U;
+        if (Len - Pos < (size_t)NLen + 2U)
+            return 0;
+        NamePtr = Data + Pos;
+        Pos += (size_t)NLen;
+
+        VLen = (uint16_t)(((uint16_t)Data[Pos] << 8) | Data[Pos + 1U]);
+        Pos += 2U;
+        if (Len - Pos < (size_t)VLen)
+            return 0;
+        ValPtr = Data + Pos;
+        Pos += (size_t)VLen;
+
+        if (NLen > 0U)
+        {
+            size_t Copy = (NLen < sizeof(LastName) - 1U) ? (size_t)NLen : (sizeof(LastName) - 1U);
+            memcpy(LastName, NamePtr, Copy);
+            LastName[Copy] = '\0';
+        }
+        else if (!LastName[0])
+        {
+            return 0; /* Additional-value without preceding attribute name */
+        }
+
+        Out->AttributeCount++;
+
+        if ((Tag == IPP_TAG_INTEGER || Tag == IPP_TAG_ENUM) && VLen == 4U)
+        {
+            int32_t Val = (int32_t)(((uint32_t)ValPtr[0] << 24) | ((uint32_t)ValPtr[1] << 16) |
+                                    ((uint32_t)ValPtr[2] << 8) | (uint32_t)ValPtr[3]);
+            if (strcmp(LastName, "job-id") == 0)
+                Out->JobId = Val;
+            else if (strcmp(LastName, "job-state") == 0)
+                Out->JobState = Val;
+            else if (strcmp(LastName, "printer-state") == 0)
+                Out->PrinterState = Val;
+        }
+        else if (strcmp(LastName, "status-message") == 0 && VLen > 0U)
+        {
+            size_t Copy = (VLen < sizeof(Out->StatusMessage) - 1U) ? (size_t)VLen : (sizeof(Out->StatusMessage) - 1U);
+            memcpy(Out->StatusMessage, ValPtr, Copy);
+            Out->StatusMessage[Copy] = '\0';
+        }
+        else if (strcmp(LastName, "printer-name") == 0 && VLen > 0U)
+        {
+            size_t Copy = (VLen < sizeof(Out->PrinterName) - 1U) ? (size_t)VLen : (sizeof(Out->PrinterName) - 1U);
+            memcpy(Out->PrinterName, ValPtr, Copy);
+            Out->PrinterName[Copy] = '\0';
+        }
+        else if (strcmp(LastName, "document-format-supported") == 0)
+        {
+            if (VLen == 15U && memcmp(ValPtr, "application/pdf", 15U) == 0)
+                Out->SupportsPdf = 1;
+            else if (VLen == 16U && memcmp(ValPtr, "image/pwg-raster", 16U) == 0)
+                Out->SupportsPwgRaster = 1;
+        }
+    }
+
+    return SawEnd;
+}

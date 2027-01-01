@@ -40,4 +40,25 @@ size_t IppEncodeRequest(uint16_t OperationId, uint32_t RequestId,
                         const char *DocFormat, uint8_t *OutBuf, size_t OutCap);
 int IppDecodeResponseHeader(const uint8_t *Data, size_t Len, IPP_RESPONSE_HDR *Out);
 
+
+#define IPP_TAG_JOB_ATTRS            0x02U
+#define IPP_TAG_PRINTER_ATTRS        0x04U
+#define IPP_TAG_ENUM                 0x23U
+#define IPP_TAG_TEXT_WITHOUT_LANG    0x41U
+
+typedef struct _IPP_PARSED_ATTRS
+{
+    IPP_RESPONSE_HDR Header;
+    int32_t  JobId;
+    int32_t  JobState;
+    int32_t  PrinterState;
+    int      SupportsPdf;
+    int      SupportsPwgRaster;
+    uint32_t AttributeCount;
+    char     StatusMessage[64];
+    char     PrinterName[64];
+} IPP_PARSED_ATTRS;
+
+int IppParseResponseAttributes(const uint8_t *Data, size_t Len, IPP_PARSED_ATTRS *Out);
+
 #endif /* LIBERNT_IPP_CODEC_H */
