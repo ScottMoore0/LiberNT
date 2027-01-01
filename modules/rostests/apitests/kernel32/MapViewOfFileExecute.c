@@ -57,6 +57,57 @@ static DWORD WINAPI RunFromView(PVOID Parameter)
     return 0;
 }
 
+
+static void TestVirtualProtectFromApp(void)
+{
+    typedef BOOL (WINAPI *PFN_VIRTUAL_PROTECT_FROM_APP)(PVOID, SIZE_T, ULONG, PULONG);
+    HMODULE hKernelBase;
+    PFN_VIRTUAL_PROTECT_FROM_APP pVirtualProtectFromApp;
+    PVOID Mem;
+    ULONG OldProtect = 0;
+
+    hKernelBase = GetModuleHandleW(L"kernelbase.dll");
+    if (!hKernelBase)
+        hKernelBase = LoadLibraryW(L"kernelbase.dll");
+    ok(hKernelBase != NULL, "Failed to load kernelbase.dll (%lu)\n", GetLastError());
+    if (!hKernelBase)
+        return;
+
+    pVirtualProtectFromApp = (PFN_VIRTUAL_PROTECT_FROM_APP)GetProcAddress(hKernelBase, "VirtualProtectFromApp");
+    ok(pVirtualProtectFromApp != NULL, "VirtualProtectFromApp not exported by kernelbase.dll\n");
+    if (!pVirtualProtectFromApp)
+        return;
+
+    Mem = VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    ok(Mem != NULL, "VirtualAlloc failed (%lu)\n", GetLastError());
+    if (!Mem)
+        return;
+
+    ok(pVirtualProtectFromApp(Mem, 4096, PAGE_READONLY, &OldProtect),
+       "RW->RO failed (%lu)\n", GetLastError());
+    ok_hex(OldProtect, PAGE_READWRITE);
+
+    ok(pVirtualProtectFromApp(Mem, 4096, PAGE_READWRITE, &OldProtect),
+       "RO->RW failed (%lu)\n", GetLastError());
+    ok_hex(OldProtect, PAGE_READONLY);
+
+    ok(pVirtualProtectFromApp(Mem, 4096, PAGE_EXECUTE_READ, &OldProtect),
+       "RW->RX failed (%lu)\n", GetLastError());
+    ok_hex(OldProtect, PAGE_READWRITE);
+
+    SetLastError(0xdeadbeef);
+    ok(!pVirtualProtectFromApp(Mem, 4096, PAGE_EXECUTE_WRITECOPY, &OldProtect),
+       "PAGE_EXECUTE_WRITECOPY on private memory unexpectedly succeeded\n");
+    ok_long(GetLastError(), ERROR_INVALID_PARAMETER);
+
+    SetLastError(0xdeadbeef);
+    ok(!pVirtualProtectFromApp(Mem, 4096, PAGE_READONLY, NULL),
+       "NULL OldProtect unexpectedly succeeded\n");
+    ok_long(GetLastError(), ERROR_NOACCESS);
+
+    VirtualFree(Mem, 0, MEM_RELEASE);
+}
+
 START_TEST(MapViewOfFileExecute)
 {
     static const DWORD Access[] = { FILE_MAP_READ | FILE_MAP_EXECUTE, FILE_MAP_READ | FILE_MAP_WRITE | FILE_MAP_EXECUTE };
@@ -76,4 +127,5 @@ START_TEST(MapViewOfFileExecute)
         CloseHandle(Thread);
     }
     RemoveVectoredExceptionHandler(Handler);
+    TestVirtualProtectFromApp();
 }

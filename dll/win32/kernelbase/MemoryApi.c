@@ -372,6 +372,18 @@ MapViewOfFileNuma2(
                           1);
 }
 
+
+BOOL
+WINAPI
+VirtualProtectFromApp(
+    _In_ PVOID Address,
+    _In_ SIZE_T Size,
+    _In_ ULONG NewProtection,
+    _Out_ PULONG OldProtection)
+{
+    return VirtualProtect(Address, Size, NewProtection, OldProtection);
+}
+
 BOOL
 WINAPI
 UnmapViewOfFile2(
