@@ -135,4 +135,11 @@ int FveBootHandoffSeal(FVEVOL_BOOT_HANDOFF *Block, const uint8_t VolumeGuid[16],
 int FveBootHandoffConsume(FVEVOL_BOOT_HANDOFF *Block, const uint8_t ExpectedGuid[16],
                           uint8_t MasterKeyOut[FVEVOL_XTS_KEY_BYTES]);
 
+size_t FveBuildTpm2UnsealCmd(uint32_t ObjectHandle, const uint8_t AuthHmac[32],
+                             uint8_t *OutBuf, size_t OutCap);
+int FveBootUnlockToHandoff(const FVEVOL_HEADER *Header,
+                           const uint8_t *Passphrase, size_t PassLen,
+                           uint32_t PcrMask,
+                           FVEVOL_BOOT_HANDOFF *HandoffOut);
+
 #endif /* _FVEVOL_H_ */
