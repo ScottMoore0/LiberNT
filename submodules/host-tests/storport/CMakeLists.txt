@@ -8,3 +8,5 @@ if(TARGET storport_srb_extension_pool)
     target_compile_options(storport_srb_extension_pool PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(storport_srb_extension_pool PRIVATE -fsanitize=address)
 endif()
+
+host_c_test(NAME storport.nvme_queue_perf SOURCE t_nvme_queue_perf.c COMPONENT stornvme OPTIONS -O2)
