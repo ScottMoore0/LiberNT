@@ -19,6 +19,7 @@
 
 #define WIN32_NO_STATUS
 #include "dxgi_private.h"
+#include "hdr_colorspace_core.h"
 #undef WIN32_NO_STATUS
 #include <ntstatus.h>
 
@@ -205,21 +206,10 @@ HRESULT dxgi_get_output_from_window(IWineDXGIFactory *factory, HWND window, IDXG
 #ifdef __LIBERNT__
 static HRESULT dxgi_validate_hdr_metadata(DXGI_HDR_METADATA_TYPE type, UINT size, const void *metadata)
 {
-    switch (type)
-    {
-        case DXGI_HDR_METADATA_TYPE_NONE:
-            return S_OK;
-        case DXGI_HDR_METADATA_TYPE_HDR10:
-            if (size != sizeof(DXGI_HDR_METADATA_HDR10) || !metadata)
-                return E_INVALIDARG;
-            return S_OK;
-        case DXGI_HDR_METADATA_TYPE_HDR10PLUS:
-            if (!size || !metadata)
-                return E_INVALIDARG;
-            return S_OK;
-        default:
-            return E_INVALIDARG;
-    }
+    C_ASSERT(sizeof(DXGI_HDR_METADATA_HDR10) == DXGI_CORE_HDR10_METADATA_SIZE);
+    C_ASSERT(sizeof(DXGI_HDR_METADATA_HDR10PLUS) == DXGI_CORE_HDR10PLUS_METADATA_SIZE);
+
+    return dxgi_validate_hdr_metadata_core(type, size, metadata) ? S_OK : E_INVALIDARG;
 }
 #endif
 
@@ -1512,17 +1502,25 @@ static HRESULT STDMETHODCALLTYPE d3d11_swapchain_CheckColorSpaceSupport(IDXGISwa
         DXGI_COLOR_SPACE_TYPE colour_space, UINT *colour_space_support)
 {
 #ifdef __LIBERNT__
+    struct d3d11_swapchain *swapchain = d3d11_swapchain_from_IDXGISwapChain4(iface);
+    struct wined3d_swapchain_desc wined3d_desc;
+    DXGI_FORMAT format;
+    DXGI_SWAP_EFFECT swap_effect;
     UINT support_flags = 0;
 
-    FIXME("iface %p, colour_space %#x, colour_space_support %p semi-stub!\n",
+    TRACE("iface %p, colour_space %#x, colour_space_support %p.\n",
             iface, colour_space, colour_space_support);
 
     if (!colour_space_support)
         return E_INVALIDARG;
 
-    /* Outputs are driven in SDR; advertising an HDR colour space would let
-     * an application render content nothing downstream can show. */
-    if (colour_space == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709)
+    wined3d_mutex_lock();
+    wined3d_swapchain_get_desc(swapchain->wined3d_swapchain, &wined3d_desc);
+    wined3d_mutex_unlock();
+
+    format = dxgi_format_from_wined3dformat(wined3d_desc.backbuffer_format);
+    swap_effect = dxgi_swap_effect_from_wined3d(wined3d_desc.swap_effect);
+    if (dxgi_swapchain_color_space_supported_core(format, swap_effect, swapchain->composition, colour_space))
         support_flags |= DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT;
 
     *colour_space_support = support_flags;
@@ -1539,9 +1537,20 @@ static HRESULT STDMETHODCALLTYPE d3d11_swapchain_SetColorSpace1(IDXGISwapChain4 
         DXGI_COLOR_SPACE_TYPE colour_space)
 {
 #ifdef __LIBERNT__
-    FIXME("iface %p, colour_space %#x semi-stub!\n", iface, colour_space);
+    struct d3d11_swapchain *swapchain = d3d11_swapchain_from_IDXGISwapChain4(iface);
+    struct wined3d_swapchain_desc wined3d_desc;
+    DXGI_FORMAT format;
+    DXGI_SWAP_EFFECT swap_effect;
 
-    if (colour_space != DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709)
+    TRACE("iface %p, colour_space %#x.\n", iface, colour_space);
+
+    wined3d_mutex_lock();
+    wined3d_swapchain_get_desc(swapchain->wined3d_swapchain, &wined3d_desc);
+    wined3d_mutex_unlock();
+
+    format = dxgi_format_from_wined3dformat(wined3d_desc.backbuffer_format);
+    swap_effect = dxgi_swap_effect_from_wined3d(wined3d_desc.swap_effect);
+    if (!dxgi_swapchain_color_space_supported_core(format, swap_effect, swapchain->composition, colour_space))
     {
         WARN("Colour space %u not supported.\n", colour_space);
         return E_INVALIDARG;
@@ -4235,6 +4244,19 @@ static HRESULT STDMETHODCALLTYPE d3d12_swapchain_CheckColorSpaceSupport(IDXGISwa
 {
     UINT support_flags = 0;
 
+#ifdef __LIBERNT__
+    struct d3d12_swapchain *swapchain = d3d12_swapchain_from_IDXGISwapChain4(iface);
+
+    TRACE("iface %p, colour_space %#x, colour_space_support %p.\n",
+            iface, colour_space, colour_space_support);
+
+    if (!colour_space_support)
+        return E_INVALIDARG;
+
+    if (dxgi_swapchain_color_space_supported_core(swapchain->desc.Format,
+            swapchain->desc.SwapEffect, 0, colour_space))
+        support_flags |= DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT;
+#else
     FIXME("iface %p, colour_space %#x, colour_space_support %p semi-stub!\n",
             iface, colour_space, colour_space_support);
 
@@ -4243,6 +4265,7 @@ static HRESULT STDMETHODCALLTYPE d3d12_swapchain_CheckColorSpaceSupport(IDXGISwa
 
     if (colour_space == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709)
       support_flags |= DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT;
+#endif
 
     *colour_space_support = support_flags;
     return S_OK;
@@ -4251,6 +4274,18 @@ static HRESULT STDMETHODCALLTYPE d3d12_swapchain_CheckColorSpaceSupport(IDXGISwa
 static HRESULT STDMETHODCALLTYPE d3d12_swapchain_SetColorSpace1(IDXGISwapChain4 *iface,
         DXGI_COLOR_SPACE_TYPE colour_space)
 {
+#ifdef __LIBERNT__
+    struct d3d12_swapchain *swapchain = d3d12_swapchain_from_IDXGISwapChain4(iface);
+
+    TRACE("iface %p, colour_space %#x.\n", iface, colour_space);
+
+    if (!dxgi_swapchain_color_space_supported_core(swapchain->desc.Format,
+            swapchain->desc.SwapEffect, 0, colour_space))
+    {
+        WARN("Colour space %u not supported.\n", colour_space);
+        return E_INVALIDARG;
+    }
+#else
     FIXME("iface %p, colour_space %#x semi-stub!\n", iface, colour_space);
 
     if (colour_space != DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709)
@@ -4258,6 +4293,7 @@ static HRESULT STDMETHODCALLTYPE d3d12_swapchain_SetColorSpace1(IDXGISwapChain4 
         WARN("Colour space %u not supported.\n", colour_space);
         return E_INVALIDARG;
     }
+#endif
 
     return S_OK;
 }
