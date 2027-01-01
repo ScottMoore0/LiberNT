@@ -4,6 +4,7 @@ list(APPEND SOURCE
     graphics.c
     input.c
     main.c
+    pri_parser.c
     private.h
     tables.h)
 
