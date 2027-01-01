@@ -46,6 +46,7 @@ NDIS_OID RtSupportedOids[] =
     OID_DOT11_CURRENT_PACKET_FILTER,
     OID_DOT11_CURRENT_PHY_TYPE,
     OID_DOT11_SUPPORTED_PHY_TYPES,
+    OID_DOT11_EXTSTA_CAPABILITY,
     OID_DOT11_NIC_POWER_STATE,
     OID_DOT11_HARDWARE_PHY_STATE,
     OID_DOT11_MAC_ADDRESS,
@@ -252,6 +253,25 @@ RtDot11Query(
             RateSet.uRateSetLength = sizeof(Rates);
             RtlCopyMemory(RateSet.ucRateSet, Rates, sizeof(Rates));
             return RtQueryBuffer(Request, &RateSet, sizeof(RateSet));
+        }
+
+        case OID_DOT11_EXTSTA_CAPABILITY:
+        {
+            DOT11_EXTSTA_CAPABILITY Cap;
+
+            RtlZeroMemory(&Cap, sizeof(Cap));
+            Cap.Header.Type = NDIS_OBJECT_TYPE_DEFAULT;
+            Cap.Header.Revision = DOT11_EXTSTA_CAPABILITY_REVISION_1;
+            Cap.Header.Size = sizeof(Cap);
+            Cap.uScanSSIDListSize = 1;
+            Cap.uDesiredBSSIDListSize = 1;
+            Cap.uDesiredSSIDListSize = 1;
+            Cap.uPrivacyExemptionListSize = 4;
+            Cap.uKeyMappingTableSize = 4;
+            Cap.uDefaultKeyTableSize = DOT11_MAX_NUM_DEFAULT_KEY;
+            Cap.uWEPKeyValueMaxLength = 0;
+            Cap.uMaxNumPerSTADefaultKeyTables = 0;
+            return RtQueryBuffer(Request, &Cap, sizeof(Cap));
         }
 
         case OID_DOT11_ENABLED_AUTHENTICATION_ALGORITHM:
