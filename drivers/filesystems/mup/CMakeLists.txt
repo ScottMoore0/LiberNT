@@ -7,7 +7,7 @@ list(APPEND SOURCE
      dfs.h
      mup.h)
 
-add_library(mup MODULE ${SOURCE} mup.rc)
+add_library(mup MODULE ${SOURCE} smb3_codec.c mup.rc)
 set_module_type(mup kernelmodedriver)
 add_importlibs(mup ntoskrnl hal)
 add_pch(mup mup.h SOURCE)
