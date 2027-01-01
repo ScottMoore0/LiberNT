@@ -65,3 +65,6 @@ host_c_test(NAME acpi.iommu_domain SOURCE t_iommu_domain.c
 host_c_test(NAME acpi.usb4_nhi SOURCE t_usb4_nhi.c)
 host_c_test(NAME acpi.power_policy SOURCE t_acpi_power_policy.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include)
+
+host_c_test(NAME acpi.iommu_dma SOURCE t_iommu_dma.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include)

@@ -63,4 +63,43 @@ int IommuDomainUnmapPage(IOMMU_DMA_DOMAIN *Domain, uint64_t Iova);
 int IommuDomainTranslateIova(const IOMMU_DMA_DOMAIN *Domain, uint64_t Iova, uint32_t AccessFlags, uint64_t *PhysOut);
 const IOMMU_HW_UNIT *IommuFindUnitForSegment(const IOMMU_TOPOLOGY *Topo, uint16_t Segment);
 
+
+#define IOMMU_MAX_ATTACHED_DEVS     64U
+
+typedef struct _IOMMU_PCI_BDF
+{
+    uint16_t Segment;
+    uint8_t  Bus;
+    uint8_t  Device;
+    uint8_t  Function;
+} IOMMU_PCI_BDF;
+
+typedef struct _IOMMU_SG_ELEMENT
+{
+    uint64_t PhysAddr;
+    uint32_t Length;
+} IOMMU_SG_ELEMENT;
+
+typedef struct _IOMMU_DEVICE_ATTACHMENT
+{
+    uint32_t Active;
+    IOMMU_PCI_BDF Bdf;
+    IOMMU_DMA_DOMAIN *Domain;
+} IOMMU_DEVICE_ATTACHMENT;
+
+typedef struct _IOMMU_DEVICE_TABLE
+{
+    uint32_t Count;
+    IOMMU_DEVICE_ATTACHMENT Entries[IOMMU_MAX_ATTACHED_DEVS];
+} IOMMU_DEVICE_TABLE;
+
+void IommuDeviceTableInit(IOMMU_DEVICE_TABLE *Table);
+int IommuAttachPciDevice(IOMMU_DEVICE_TABLE *Table, const IOMMU_PCI_BDF *Bdf, IOMMU_DMA_DOMAIN *Domain);
+int IommuDetachPciDevice(IOMMU_DEVICE_TABLE *Table, const IOMMU_PCI_BDF *Bdf);
+IOMMU_DMA_DOMAIN *IommuLookupPciDomain(const IOMMU_DEVICE_TABLE *Table, const IOMMU_PCI_BDF *Bdf);
+int IommuMapScatterGather(IOMMU_DMA_DOMAIN *Domain, uint64_t IovaBase,
+                          const IOMMU_SG_ELEMENT *SgList, size_t SgCount,
+                          uint32_t Flags, size_t *MappedPagesOut);
+int IommuUnmapScatterGather(IOMMU_DMA_DOMAIN *Domain, uint64_t IovaBase, size_t PageCount);
+
 #endif /* _LIBERNT_DRIVERS_IOMMU_H_ */
