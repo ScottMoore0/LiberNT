@@ -12,6 +12,7 @@
 #include <string.h>
 #include <libernt/drivers/lntvmm.h>
 #include "npt_ept.h"
+#include "vmexit_emu.h"
 
 #define SVM_EXIT_CPUID    0x072ULL
 #define SVM_EXIT_HLT      0x078ULL
@@ -156,9 +157,21 @@ int LntVmmArchRunVcpu(LNTVMM_PARTITION *Part, LNTVMM_VCPU *Vcpu, LNTVMM_EXIT_CON
         if (Vmcb)
         {
             PHYSICAL_ADDRESS VmcbPa = MmGetPhysicalAddress(Vmcb);
+            LNTVMM_MSR_STATE MsrState;
+            LntVmmMsrStateInit(&MsrState, Vcpu->VpIndex);
             LntVmmVmcbInit(Vmcb, &Vcpu->Regs, 0);
+            (void)LntVmmVmcbInjectPendingIrq(Vmcb, Vcpu);
             LntSvmRunGuest((uint64_t)VmcbPa.QuadPart, &Vcpu->Regs);
             LntVmmVmcbSyncOut(Vmcb, &Vcpu->Regs, ExitOut);
+            if (ExitOut->ExitReason == LNTVMM_EXIT_IO_PORT)
+            {
+                (void)LntVmmDecodeSvmIoInfo(Vmcb->ExitInfo1,
+                                            &ExitOut->u.IoPort.PortNumber,
+                                            &ExitOut->u.IoPort.AccessSize,
+                                            &ExitOut->u.IoPort.IsWrite);
+                ExitOut->u.IoPort.Rax = Vcpu->Regs.Rax;
+            }
+            (void)LntVmmHandleExit(Vcpu, &MsrState, LNTVMM_MAX_VCPUS, ExitOut);
             MmFreeContiguousMemory(Vmcb);
             Vcpu->LastExit = *ExitOut;
             return 1;
