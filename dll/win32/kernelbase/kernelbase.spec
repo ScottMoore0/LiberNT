@@ -143,6 +143,7 @@
 @ stdcall -thunk CreateFiberEx(long long long ptr ptr) kernel32.CreateFiberEx
 @ stdcall -thunk -version=0x602+ CreateFile2(wstr long long long ptr) kernel32.CreateFile2
 @ stdcall -thunk CreateFileA(str long long ptr long long long) kernel32.CreateFileA
+@ stdcall CreateFileMapping2(long ptr long long long int64 wstr ptr long)
 @ stdcall CreateFileMappingFromApp(long ptr long int64 wstr)
 @ stdcall -thunk -version=0x600+ CreateFileMappingNumaW(long ptr long long long wstr long) kernel32.CreateFileMappingNumaW
 @ stdcall CreateFileMappingW(long ptr long long long wstr)

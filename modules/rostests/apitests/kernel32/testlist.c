@@ -22,6 +22,7 @@ extern void func_DelayLoadFailureHook(void);
 extern void func_HandleFunctions(void);
 extern void func_InformationClasses(void);
 extern void func_IsDeveloperModeEnabled(void);
+extern void func_CreateFileMapping2(void);
 extern void func_MapViewOfFile3(void);
 extern void func_MapViewOfFileExecute(void);
 extern void func_ModuleFunctions(void);
@@ -837,6 +838,7 @@ const struct test winetest_testlist[] =
     { "WriteFileBadBuffer",          func_WriteFileBadBuffer },
     { "WriteFileSeekBack",           func_WriteFileSeekBack },
     { "XState",                      func_XState },
+    { "CreateFileMapping2", func_CreateFileMapping2 },
     { "MapViewOfFile3", func_MapViewOfFile3 },
     { "MapViewOfFileExecute", func_MapViewOfFileExecute },
     { "TokenExports", func_TokenExports },

@@ -5,7 +5,10 @@
  * COPYRIGHT:   Copyright 2026 Ahmed Arif <arif.ing@outlook.com>
  */
 
+#define WIN32_NO_STATUS
 #include <windows.h>
+#undef WIN32_NO_STATUS
+#include <ntstatus.h>
 #include <winternl.h>
 
 #ifdef _M_AMD64
@@ -79,6 +82,111 @@ VirtualAlloc2FromApp(
                          PageProtection,
                          ExtendedParameters,
                          ParameterCount);
+}
+
+
+NTSTATUS WINAPI BaseGetNamedObjectDirectory(_Out_ PHANDLE DirectoryHandle);
+VOID WINAPI BasepAdjustObjectAttributesForPrivateNamespace(_Inout_ POBJECT_ATTRIBUTES ObjectAttributes);
+
+HANDLE
+WINAPI
+CreateFileMapping2(
+    _In_ HANDLE File,
+    _In_opt_ PSECURITY_ATTRIBUTES SecurityAttributes,
+    _In_ ULONG DesiredAccess,
+    _In_ ULONG PageProtection,
+    _In_ ULONG AllocationAttributes,
+    _In_ ULONG64 MaximumSize,
+    _In_opt_ PCWSTR Name,
+    _Inout_updates_opt_(ParameterCount) MEM_EXTENDED_PARAMETER *ExtendedParameters,
+    _In_ ULONG ParameterCount)
+{
+    HANDLE SectionHandle = NULL;
+    OBJECT_ATTRIBUTES ObjectAttributes;
+    UNICODE_STRING NameU;
+    LARGE_INTEGER Size;
+    PLARGE_INTEGER SizePtr = NULL;
+    ULONG Access = DesiredAccess;
+    ULONG AllocAttrs = AllocationAttributes ? AllocationAttributes : SEC_COMMIT;
+    NTSTATUS Status;
+
+    if (ParameterCount != 0 && !ExtendedParameters)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return NULL;
+    }
+
+    switch (PageProtection)
+    {
+        case PAGE_READONLY:
+        case PAGE_WRITECOPY:
+            if (!Access)
+                Access = STANDARD_RIGHTS_REQUIRED | SECTION_QUERY | SECTION_MAP_READ;
+            break;
+        case PAGE_READWRITE:
+            if (!Access)
+                Access = STANDARD_RIGHTS_REQUIRED | SECTION_QUERY | SECTION_MAP_READ | SECTION_MAP_WRITE;
+            break;
+        case PAGE_EXECUTE_READ:
+        case PAGE_EXECUTE_WRITECOPY:
+            if (!Access)
+                Access = STANDARD_RIGHTS_REQUIRED | SECTION_QUERY | SECTION_MAP_READ | SECTION_MAP_EXECUTE;
+            break;
+        case PAGE_EXECUTE_READWRITE:
+            if (!Access)
+                Access = STANDARD_RIGHTS_REQUIRED | SECTION_QUERY | SECTION_MAP_READ | SECTION_MAP_WRITE | SECTION_MAP_EXECUTE;
+            break;
+        default:
+            SetLastError(ERROR_INVALID_PARAMETER);
+            return NULL;
+    }
+
+    if (File == INVALID_HANDLE_VALUE)
+    {
+        File = NULL;
+        if (MaximumSize == 0)
+        {
+            SetLastError(ERROR_INVALID_PARAMETER);
+            return NULL;
+        }
+    }
+
+    if (MaximumSize != 0)
+    {
+        Size.QuadPart = (LONGLONG)MaximumSize;
+        SizePtr = &Size;
+    }
+
+    ObjectAttributes.Length = sizeof(ObjectAttributes);
+    ObjectAttributes.RootDirectory = NULL;
+    ObjectAttributes.ObjectName = NULL;
+    ObjectAttributes.Attributes = OBJ_OPENIF | ((SecurityAttributes && SecurityAttributes->bInheritHandle) ? OBJ_INHERIT : 0);
+    ObjectAttributes.SecurityDescriptor = SecurityAttributes ? SecurityAttributes->lpSecurityDescriptor : NULL;
+    ObjectAttributes.SecurityQualityOfService = NULL;
+
+    if (Name)
+    {
+        RtlInitUnicodeString(&NameU, Name);
+        ObjectAttributes.ObjectName = &NameU;
+        BaseGetNamedObjectDirectory(&ObjectAttributes.RootDirectory);
+        BasepAdjustObjectAttributesForPrivateNamespace(&ObjectAttributes);
+    }
+
+    Status = NtCreateSectionEx(&SectionHandle,
+                               Access,
+                               &ObjectAttributes,
+                               SizePtr,
+                               PageProtection,
+                               AllocAttrs,
+                               File,
+                               ExtendedParameters,
+                               ParameterCount);
+    if (Status == STATUS_OBJECT_NAME_EXISTS)
+        SetLastError(ERROR_ALREADY_EXISTS);
+    else
+        SetLastError(RtlNtStatusToDosError(Status));
+
+    return NT_SUCCESS(Status) ? SectionHandle : NULL;
 }
 
 HANDLE

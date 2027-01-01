@@ -419,6 +419,7 @@ list(APPEND SOURCE
 list(APPEND PCH_SKIP_SOURCE
     ../advapi32/svchlp.c
     FileSecurityCache.c
+    CreateFileMapping2.c
     MapViewOfFile3.c
     MapViewOfFileExecute.c
     SmartIoctl.c
