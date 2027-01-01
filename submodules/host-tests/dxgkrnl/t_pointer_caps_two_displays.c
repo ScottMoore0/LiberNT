@@ -68,6 +68,8 @@ NTSTATUS DxgkpGetDriverCaps(PDXGKRNL_ADAPTER Queried, PDXGK_DRIVERCAPS Caps)
     return CapsStatus;
 }
 
+ULONG DxgkVidPnGetSourceOrientation(PDXGKRNL_ADAPTER Target, D3DDDI_VIDEO_PRESENT_SOURCE_ID Source) { (void)Target; (void)Source; return 0; }
+
 static NTSTATUS APIENTRY SetShape(HANDLE Device, const DXGKARG_SETPOINTERSHAPE *Args) { return STATUS_SUCCESS; }
 static NTSTATUS APIENTRY SetPosition(HANDLE Device, const DXGKARG_SETPOINTERPOSITION *Args) { return STATUS_SUCCESS; }
 
