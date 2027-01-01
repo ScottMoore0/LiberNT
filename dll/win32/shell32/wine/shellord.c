@@ -4279,14 +4279,19 @@ DWORD WINAPI DoEnvironmentSubstAW(LPVOID x, UINT y)
 /*************************************************************************
  *      GUIDFromStringA   [SHELL32.703]
  */
+#define GUID_STRING_LENGTH 38
+
 BOOL WINAPI GUIDFromStringA(LPCSTR str, LPGUID guid)
 {
     ANSI_STRING ansi_str;
-    WCHAR szWide[40];
+    WCHAR szWide[GUID_STRING_LENGTH + 1];
     UNICODE_STRING guid_str = { 0, sizeof(szWide), szWide };
-    if (*str != '{')
+
+    if (!str || *str != '{' || strnlen(str, GUID_STRING_LENGTH) < GUID_STRING_LENGTH)
         return FALSE;
-    RtlInitAnsiString(&ansi_str, str);
+    ansi_str.Buffer = (PSTR)str;
+    ansi_str.Length = GUID_STRING_LENGTH;
+    ansi_str.MaximumLength = GUID_STRING_LENGTH;
     return !RtlAnsiStringToUnicodeString(&guid_str, &ansi_str, FALSE) &&
            !RtlGUIDFromString(&guid_str, guid);
 }
@@ -4297,9 +4302,12 @@ BOOL WINAPI GUIDFromStringA(LPCSTR str, LPGUID guid)
 BOOL WINAPI GUIDFromStringW(LPCWSTR str, LPGUID guid)
 {
     UNICODE_STRING guid_str;
-    if (!str || *str != L'{')
+
+    if (!str || *str != L'{' || wcsnlen(str, GUID_STRING_LENGTH) < GUID_STRING_LENGTH)
         return FALSE;
-    RtlInitUnicodeString(&guid_str, str);
+    guid_str.Buffer = (PWSTR)str;
+    guid_str.Length = GUID_STRING_LENGTH * sizeof(WCHAR);
+    guid_str.MaximumLength = GUID_STRING_LENGTH * sizeof(WCHAR);
     return !RtlGUIDFromString(&guid_str, guid);
 }
 
