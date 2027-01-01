@@ -728,7 +728,6 @@ NwifiDispatchDeviceControl(
                 break;
             }
 
-            /* TODO: rt2800usb and rtw8852bs do not answer OID_DOT11_EXTSTA_CAPABILITY yet, so their capability query fails */
             RtlZeroMemory(&ExtSta, sizeof(ExtSta));
             ExtSta.Header.Type = NDIS_OBJECT_TYPE_DEFAULT;
             ExtSta.Header.Revision = DOT11_EXTSTA_CAPABILITY_REVISION_1;
