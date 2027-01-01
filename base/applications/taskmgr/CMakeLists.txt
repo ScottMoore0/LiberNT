@@ -30,7 +30,7 @@ list(APPEND SOURCE
 
 file(GLOB taskmgr_rc_deps res/*.*)
 add_rc_deps(taskmgr11.rc ${taskmgr_rc_deps})
-add_executable(taskmgr ${SOURCE} taskmgr11.rc)
+add_executable(taskmgr ${SOURCE} proc_telemetry.c taskmgr11.rc)
 set_module_type(taskmgr win32gui UNICODE)
 target_link_libraries(taskmgr uuid wdmguid dx10guid cpprt)
 add_dependencies(taskmgr d3d_idl_headers)

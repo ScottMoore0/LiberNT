@@ -6,3 +6,9 @@
 enable_language(CXX)
 host_c_test(NAME taskmgr.process_actions SOURCE t_process_actions.cpp COMPONENT taskmgr)
 host_c_test(NAME taskmgr.session_actions SOURCE t_session_actions.cpp COMPONENT taskmgr)
+
+add_executable(taskmgr_proc_telemetry t_proc_telemetry.c)
+target_include_directories(taskmgr_proc_telemetry PRIVATE ${LIBERNT_HOST_SOURCE_ROOT})
+target_compile_options(taskmgr_proc_telemetry PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer)
+target_link_options(taskmgr_proc_telemetry PRIVATE -fsanitize=address,undefined)
+add_test(NAME taskmgr.proc_telemetry COMMAND taskmgr_proc_telemetry)
