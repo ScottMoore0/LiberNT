@@ -298,7 +298,7 @@ CcDirtySlotLimit(
     return (Wanted < Limit) ? Wanted : Limit;
 }
 
-#define CC_FLUSH_BATCH_VIEWS 4
+#define CC_FLUSH_BATCH_VIEWS 8
 
 typedef struct _CC_FLUSH_BATCH
 {
