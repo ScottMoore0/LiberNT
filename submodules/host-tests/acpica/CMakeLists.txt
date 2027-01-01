@@ -55,3 +55,6 @@ host_c_test(NAME acpi.pdo_removal SOURCE t_pdo_removal.c COMPONENT acpi DEFINES 
 host_c_test(NAME acpi.bus_detach SOURCE t_bus_detach.c COMPONENT acpi DEFINES ACPI_USE_SYSTEM_INTTYPES)
 host_c_test(NAME acpi.wake_remove SOURCE t_wake_remove.c COMPONENT acpi DEFINES ACPI_USE_SYSTEM_INTTYPES)
 host_c_test(NAME acpica.global_lock_early_sci SOURCE t_global_lock_early_sci.c COMPONENT acpi DEFINES ACPI_USE_SYSTEM_INTTYPES)
+
+host_c_test(NAME acpi.iommu_dmar_ivrs SOURCE t_iommu_dmar_ivrs.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include)
