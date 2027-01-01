@@ -21,3 +21,10 @@ target_compile_definitions(ci_timestamp_chain PRIVATE CI_FIXTURES="${CMAKE_CURRE
 target_compile_options(ci_timestamp_chain PRIVATE -Wall -Wno-unused-function)
 add_test(NAME ci.timestamp_chain COMMAND ci_timestamp_chain)
 set_tests_properties(ci.timestamp_chain PROPERTIES TIMEOUT 10)
+
+add_executable(ci_owner_roots t_owner_roots.c)
+target_link_libraries(ci_owner_roots PRIVATE ci_mbedtls)
+target_include_directories(ci_owner_roots PRIVATE ${LIBERNT_HOST_SOURCE_ROOT})
+target_compile_options(ci_owner_roots PRIVATE -Wall -Wno-unused-function)
+add_test(NAME ci.owner_roots COMMAND ci_owner_roots)
+set_tests_properties(ci.owner_roots PROPERTIES TIMEOUT 10)

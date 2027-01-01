@@ -8,8 +8,23 @@
 
 typedef int (*CI_READ_FILE)(void *Context, uint64_t Offset, void *Buffer, size_t Length);
 
+typedef struct _CI_TRUST_ROOT
+{
+    const unsigned char *Der;
+    size_t Size;
+} CI_TRUST_ROOT;
+
 /* The caller supplies an immutable file and seconds since 1970 UTC. */
 int CiVerifyMicrosoftImage(CI_READ_FILE Read, void *Context, uint64_t Size, uint64_t Now);
+/* Verify a PE image against caller-supplied DER X.509 trust roots (e.g. owner/MOK/enterprise CAs). */
+int CiVerifyImageWithRoots(CI_READ_FILE Read, void *Context, uint64_t Size, uint64_t Now,
+                           const CI_TRUST_ROOT *Roots, size_t RootCount);
+/* Verify a security catalog against caller-supplied DER X.509 trust roots. */
+int CiCatalogListsImageWithRoots(const unsigned char *Catalog, size_t CatalogSize,
+                                 const unsigned char Sha256[32], const unsigned char Sha1[20],
+                                 uint64_t Now, const CI_TRUST_ROOT *Roots, size_t RootCount);
+/* Constant-time check of a 32-byte SHA-256 image digest against an owner allowlist. */
+int CiDigestInAllowlist(const unsigned char Digest[32], const unsigned char (*Allowlist)[32], size_t Count);
 int CiSha256(const unsigned char *Data, size_t Size, unsigned char Digest[32]);
 int CiHashFile(CI_READ_FILE Read, void *Context, uint64_t Size, unsigned char Digest[32]);
 /* The Authenticode digest of a PE image, signed or not, in SHA-256 or SHA-1. */
