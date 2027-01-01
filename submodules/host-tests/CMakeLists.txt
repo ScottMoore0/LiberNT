@@ -37,6 +37,7 @@ if(BUILD_TESTING)
     add_subdirectory(tcpip)
     add_subdirectory(taskmgr)
     add_subdirectory(spoolss)
+    add_subdirectory(shell)
     add_subdirectory(timedate)
 endif()
 
