@@ -213,9 +213,9 @@ TestBandwidth(void)
     swprintf(Path, ARRAYSIZE(Path), L"%lsBandwidth", Directory);
     File = CreateFileW(Path, GENERIC_READ | GENERIC_WRITE | DELETE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
     ok(File != INVALID_HANDLE_VALUE, "no file: %lu\n", GetLastError());
-    EXPECT(GetFileBandwidthReservation(File, &Period, &Bytes, &Discardable, &Transfer, &Requests), FALSE, ERROR_INVALID_PARAMETER);
-    EXPECT(SetFileBandwidthReservation(File, 1000, 200, FALSE, &Transfer, &Requests), FALSE, ERROR_INVALID_PARAMETER);
-    EXPECT(SetFileBandwidthReservation(File, 0, 0, TRUE, &Transfer, &Requests), FALSE, ERROR_INVALID_PARAMETER);
+    EXPECT(GetFileBandwidthReservation(File, &Period, &Bytes, &Discardable, &Transfer, &Requests), FALSE, ERROR_INVALID_FUNCTION);
+    EXPECT(SetFileBandwidthReservation(File, 1000, 200, FALSE, &Transfer, &Requests), FALSE, ERROR_INVALID_FUNCTION);
+    EXPECT(SetFileBandwidthReservation(File, 0, 0, TRUE, &Transfer, &Requests), FALSE, ERROR_INVALID_FUNCTION);
     CloseHandle(File);
     File = CreateFileW(Path, FILE_READ_ATTRIBUTES | GENERIC_WRITE | DELETE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
     ok(File != INVALID_HANDLE_VALUE, "no file: %lu\n", GetLastError());
