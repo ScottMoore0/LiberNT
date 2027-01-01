@@ -196,6 +196,28 @@ ResourceManager_GetDefaultResourcePathForPackageFullName(PCWSTR Package, PWSTR *
 
     *Path = NULL;
     Error = Package ? GetPackagePathByFullName(Package, &Length, NULL) : GetCurrentPackagePath(&Length, NULL);
+    if (!Package && Error == APPMODEL_ERROR_NO_PACKAGE)
+    {
+        WCHAR ExePath[MAX_PATH];
+        DWORD ExeLen = GetModuleFileNameW(NULL, ExePath, ARRAYSIZE(ExePath));
+        WCHAR *Slash;
+        SIZE_T DirLen;
+
+        if (ExeLen == 0 || ExeLen >= ARRAYSIZE(ExePath))
+            return HRESULT_FROM_WIN32(GetLastError());
+        Slash = wcsrchr(ExePath, L'\\');
+        if (!Slash)
+            return HRESULT_FROM_WIN32(ERROR_PATH_NOT_FOUND);
+        *Slash = L'\0';
+        DirLen = wcslen(ExePath);
+        Buffer = CoTaskMemAlloc((DirLen + ARRAYSIZE(File)) * sizeof(WCHAR));
+        if (!Buffer)
+            return E_OUTOFMEMORY;
+        memcpy(Buffer, ExePath, DirLen * sizeof(WCHAR));
+        memcpy(Buffer + DirLen, File, sizeof(File));
+        *Path = Buffer;
+        return S_OK;
+    }
     if (Error != ERROR_INSUFFICIENT_BUFFER)
         return HRESULT_FROM_WIN32(Error);
 
