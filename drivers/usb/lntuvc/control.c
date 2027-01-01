@@ -1149,8 +1149,28 @@ UvcFillDroppedFrames(
     PUVC_PIN Context,
     PKSPROPERTY_DROPPEDFRAMES_CURRENT_S Reply)
 {
-    Reply->PictureNumber = 0;
-    Reply->DropCount = 0;
+    ASSERT(Context != NULL);
+    if (Context->Pin != NULL)
+    {
+        PIKSREFERENCECLOCK Clock = NULL;
+
+        if (NT_SUCCESS(KsPinGetReferenceClockInterface(Context->Pin, &Clock)) && Clock != NULL)
+        {
+            Reply->PictureNumber = (LONGLONG)Context->FramesDelivered;
+            Reply->DropCount = (LONGLONG)Context->FramesDropped;
+            Clock->lpVtbl->Release(Clock);
+        }
+        else
+        {
+            Reply->PictureNumber = 0;
+            Reply->DropCount = 0;
+        }
+    }
+    else
+    {
+        Reply->PictureNumber = 0;
+        Reply->DropCount = 0;
+    }
     Reply->AverageFrameSize = Context->ImageSize;
     Irp->IoStatus.Information = sizeof(*Reply);
 }
