@@ -12,3 +12,8 @@ host_c_test(NAME appx.package_identity SOURCE t_package_identity.c
                      ${LIBERNT_BINARY_DIR}/sdk/include/psdk
             OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
             LIBS -fsanitize=address,undefined)
+
+host_c_test(NAME appx.vfs_manifest SOURCE t_appx_vfs_manifest.c
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/services/appxsvc
+            OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
+            LIBS -fsanitize=address,undefined)
