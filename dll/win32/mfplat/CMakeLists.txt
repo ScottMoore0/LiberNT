@@ -4,6 +4,7 @@ list(APPEND SOURCE
     buffer.c
     main.c
     mediatype.c
+    codec_validate.c
     queue.c
     sample.c)
 
