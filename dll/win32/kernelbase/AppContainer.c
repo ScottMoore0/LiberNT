@@ -239,6 +239,95 @@ BasepCreateAppContainerLink(
     return Status;
 }
 
+typedef struct _BASEP_APPCONTAINER_DIR_CACHE
+{
+    struct _BASEP_APPCONTAINER_DIR_CACHE *Next;
+    ULONG SessionId;
+    ULONG SidLength;
+    ULONG HandleCount;
+    HANDLE Handles[BASEP_LOWBOX_HANDLE_COUNT];
+    UCHAR SidBuffer[SECURITY_MAX_SID_SIZE];
+} BASEP_APPCONTAINER_DIR_CACHE, *PBASEP_APPCONTAINER_DIR_CACHE;
+
+static SRWLOCK BasepAppContainerDirLock = SRWLOCK_INIT;
+static PBASEP_APPCONTAINER_DIR_CACHE BasepAppContainerDirList = NULL;
+
+static
+BOOLEAN
+BasepLookupCachedAppContainerDirectory(
+    _In_ ULONG SessionId,
+    _In_ PSID PackageSid,
+    _Out_writes_(BASEP_LOWBOX_HANDLE_COUNT) PHANDLE Handles,
+    _Out_ PULONG HandleCount)
+{
+    PBASEP_APPCONTAINER_DIR_CACHE Entry;
+    ULONG SidLength = RtlLengthSid(PackageSid);
+    ULONG Index;
+    BOOLEAN Found = FALSE;
+
+    AcquireSRWLockShared(&BasepAppContainerDirLock);
+    for (Entry = BasepAppContainerDirList; Entry != NULL; Entry = Entry->Next)
+    {
+        if (Entry->SessionId == SessionId &&
+            Entry->SidLength == SidLength &&
+            RtlEqualSid((PSID)Entry->SidBuffer, PackageSid))
+        {
+            for (Index = 0; Index < Entry->HandleCount; Index++)
+                Handles[Index] = Entry->Handles[Index];
+            *HandleCount = Entry->HandleCount;
+            Found = TRUE;
+            break;
+        }
+    }
+    ReleaseSRWLockShared(&BasepAppContainerDirLock);
+    return Found;
+}
+
+static
+VOID
+BasepCacheAppContainerDirectory(
+    _In_ ULONG SessionId,
+    _In_ PSID PackageSid,
+    _In_reads_(HandleCount) const HANDLE *Handles,
+    _In_ ULONG HandleCount,
+    _Out_ PBOOLEAN KeptByCache)
+{
+    PBASEP_APPCONTAINER_DIR_CACHE Entry;
+    ULONG SidLength = RtlLengthSid(PackageSid);
+    ULONG Index;
+
+    *KeptByCache = FALSE;
+    if (HandleCount == 0 || HandleCount > BASEP_LOWBOX_HANDLE_COUNT || SidLength > SECURITY_MAX_SID_SIZE)
+        return;
+
+    AcquireSRWLockExclusive(&BasepAppContainerDirLock);
+    for (Entry = BasepAppContainerDirList; Entry != NULL; Entry = Entry->Next)
+    {
+        if (Entry->SessionId == SessionId &&
+            Entry->SidLength == SidLength &&
+            RtlEqualSid((PSID)Entry->SidBuffer, PackageSid))
+        {
+            ReleaseSRWLockExclusive(&BasepAppContainerDirLock);
+            return;
+        }
+    }
+
+    Entry = HeapAlloc(GetProcessHeap(), 0, sizeof(*Entry));
+    if (Entry != NULL)
+    {
+        Entry->SessionId = SessionId;
+        Entry->SidLength = SidLength;
+        Entry->HandleCount = HandleCount;
+        for (Index = 0; Index < HandleCount; Index++)
+            Entry->Handles[Index] = Handles[Index];
+        RtlCopyMemory(Entry->SidBuffer, PackageSid, SidLength);
+        Entry->Next = BasepAppContainerDirList;
+        BasepAppContainerDirList = Entry;
+        *KeptByCache = TRUE;
+    }
+    ReleaseSRWLockExclusive(&BasepAppContainerDirLock);
+}
+
 static
 NTSTATUS
 BasepCreateAppContainerDirectory(
@@ -376,19 +465,41 @@ CreateAppContainerToken(
         }
     }
 
-    /* TODO: report a named object directory failure instead of creating the token without its directory handles */
-    BasepCreateAppContainerDirectory(SecurityCapabilities->AppContainerSid, Handles, &HandleCount);
-    KbAssert(HandleCount <= BASEP_LOWBOX_HANDLE_COUNT);
-    Status = NtCreateLowBoxToken(&Token,
-                                 BaseToken,
-                                 TOKEN_ALL_ACCESS,
-                                 NULL,
-                                 SecurityCapabilities->AppContainerSid,
-                                 SecurityCapabilities->CapabilityCount,
-                                 SecurityCapabilities->Capabilities,
-                                 HandleCount,
-                                 HandleCount ? Handles : NULL);
-    while (HandleCount) NtClose(Handles[--HandleCount]);
+    {
+        ULONG SessionId = NtCurrentTeb()->Peb->SessionId;
+        BOOLEAN FromCache = BasepLookupCachedAppContainerDirectory(SessionId,
+                                                                   SecurityCapabilities->AppContainerSid,
+                                                                   Handles,
+                                                                   &HandleCount);
+        BOOLEAN KeptByCache = FromCache;
+
+        if (!FromCache)
+        {
+            Status = BasepCreateAppContainerDirectory(SecurityCapabilities->AppContainerSid, Handles, &HandleCount);
+            if (!NT_SUCCESS(Status))
+            {
+                if (BaseToken != TokenHandle) NtClose(BaseToken);
+                SetLastError(RtlNtStatusToDosError(Status));
+                return FALSE;
+            }
+        }
+        KbAssert(HandleCount <= BASEP_LOWBOX_HANDLE_COUNT);
+        Status = NtCreateLowBoxToken(&Token,
+                                     BaseToken,
+                                     TOKEN_ALL_ACCESS,
+                                     NULL,
+                                     SecurityCapabilities->AppContainerSid,
+                                     SecurityCapabilities->CapabilityCount,
+                                     SecurityCapabilities->Capabilities,
+                                     HandleCount,
+                                     HandleCount ? Handles : NULL);
+        if (NT_SUCCESS(Status) && !FromCache)
+            BasepCacheAppContainerDirectory(SessionId, SecurityCapabilities->AppContainerSid, Handles, HandleCount, &KeptByCache);
+        if (!KeptByCache)
+        {
+            while (HandleCount) NtClose(Handles[--HandleCount]);
+        }
+    }
     if (BaseToken != TokenHandle) NtClose(BaseToken);
     if (!NT_SUCCESS(Status))
     {
