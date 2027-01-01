@@ -19,6 +19,9 @@
 #define COBJMACROS
 
 #include "mfplat_private.h"
+#ifdef __LIBERNT__
+#include "codec_validate.h"
+#endif
 #include <math.h>
 
 #include "dxva.h"
@@ -2886,6 +2889,38 @@ HRESULT WINAPI MFGetStrideForBitmapInfoHeader(DWORD fourcc, DWORD width, LONG *s
 HRESULT WINAPI MFCalculateImageSize(REFGUID subtype, UINT32 width, UINT32 height, UINT32 *size)
 {
     struct uncompressed_video_format *format;
+#ifdef __LIBERNT__
+    int rc;
+
+    TRACE("%s, %u, %u, %p.\n", debugstr_mf_guid(subtype), width, height, size);
+
+    if (!subtype || !size)
+        return E_POINTER;
+
+    if (!width || !height)
+    {
+        *size = 0;
+        return E_INVALIDARG;
+    }
+
+    format = mf_get_video_format(subtype);
+    if ((!format && !IsEqualGUID(subtype, &MFVideoFormat_P208)) || IsEqualGUID(subtype, &MFVideoFormat_NV21))
+    {
+        *size = 0;
+        return E_INVALIDARG;
+    }
+
+    rc = MfCalculateUncompressedImageSize(subtype->Data1, width, height,
+                                          format ? format->bpp : 0,
+                                          format ? format->alignment : 0,
+                                          size);
+    if (rc == MF_IMG_OVERFLOW)
+        return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
+    if (rc != MF_IMG_OK)
+        return E_INVALIDARG;
+
+    return S_OK;
+#else
     UINT64 aligned_width;
     UINT64 total;
     unsigned int stride;
@@ -2963,6 +2998,7 @@ HRESULT WINAPI MFCalculateImageSize(REFGUID subtype, UINT32 width, UINT32 height
 
     *size = (UINT32)total;
     return S_OK;
+#endif
 }
 
 /***********************************************************************
