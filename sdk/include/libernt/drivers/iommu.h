@@ -36,4 +36,31 @@ int IommuVerifyAcpiChecksum(const uint8_t *Table, size_t Length);
 int IommuParseDmarTable(const uint8_t *Table, size_t Length, IOMMU_TOPOLOGY *Out);
 int IommuParseIvrsTable(const uint8_t *Table, size_t Length, IOMMU_TOPOLOGY *Out);
 
+
+#define IOMMU_MAP_READ              0x01U
+#define IOMMU_MAP_WRITE             0x02U
+#define IOMMU_MAX_DOMAIN_MAPPINGS   128U
+
+typedef struct _IOMMU_DMA_MAPPING
+{
+    uint32_t Active;
+    uint32_t Flags;
+    uint64_t Iova;
+    uint64_t PhysAddr;
+} IOMMU_DMA_MAPPING;
+
+typedef struct _IOMMU_DMA_DOMAIN
+{
+    uint16_t DomainId;
+    uint16_t Segment;
+    uint32_t MappingCount;
+    IOMMU_DMA_MAPPING Mappings[IOMMU_MAX_DOMAIN_MAPPINGS];
+} IOMMU_DMA_DOMAIN;
+
+void IommuDomainInit(IOMMU_DMA_DOMAIN *Domain, uint16_t DomainId, uint16_t Segment);
+int IommuDomainMapPage(IOMMU_DMA_DOMAIN *Domain, uint64_t Iova, uint64_t PhysAddr, uint32_t Flags);
+int IommuDomainUnmapPage(IOMMU_DMA_DOMAIN *Domain, uint64_t Iova);
+int IommuDomainTranslateIova(const IOMMU_DMA_DOMAIN *Domain, uint64_t Iova, uint32_t AccessFlags, uint64_t *PhysOut);
+const IOMMU_HW_UNIT *IommuFindUnitForSegment(const IOMMU_TOPOLOGY *Topo, uint16_t Segment);
+
 #endif /* _LIBERNT_DRIVERS_IOMMU_H_ */

@@ -58,3 +58,6 @@ host_c_test(NAME acpica.global_lock_early_sci SOURCE t_global_lock_early_sci.c C
 
 host_c_test(NAME acpi.iommu_dmar_ivrs SOURCE t_iommu_dmar_ivrs.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include)
+
+host_c_test(NAME acpi.iommu_domain SOURCE t_iommu_domain.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include)
