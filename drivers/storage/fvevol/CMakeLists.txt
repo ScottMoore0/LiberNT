@@ -2,6 +2,7 @@ add_library(fvevol MODULE
     xts.c
     metadata.c
     boot_unlock.c
+    sector_filter.c
     fvevol.c
     fvevol.rc)
 
