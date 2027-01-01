@@ -8,3 +8,6 @@ host_c_test(NAME kernelbase.path SOURCE t_path.c
     DEFINES __WINESRC__ WINE_NO_TRACE_MSGS WINE_NO_DEBUG_MSGS _WINSOCK2API_ _WINSOCKAPI_ _KERNELBASE_
     OPTIONS -ffunction-sections -fdata-sections -fsanitize=address -fno-omit-frame-pointer
     LIBS -Wl,--gc-sections -fsanitize=address)
+
+host_c_test(NAME kernelbase.win11_apis SOURCE t_win11_apis.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/kernelbase)

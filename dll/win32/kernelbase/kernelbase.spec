@@ -89,7 +89,7 @@
 @ stdcall CharUpperBuffA(str long)
 @ stdcall CharUpperBuffW(wstr long)
 @ stdcall CharUpperW(wstr)
-@ stub CheckGroupPolicyEnabled
+@ stdcall CheckGroupPolicyEnabled(wstr ptr)
 @ stdcall -thunk CheckRemoteDebuggerPresent(long ptr) kernel32.CheckRemoteDebuggerPresent
 @ stdcall CheckTokenCapability(ptr ptr ptr)
 @ stdcall CheckTokenMembership(long ptr ptr)
@@ -1555,3 +1555,9 @@
 @ stdcall GetResolvedPackageFullNameForPackageDependency(wstr ptr)
 @ stdcall RemovePackageDependency(ptr)
 @ stdcall TryCreatePackageDependency(ptr wstr int64 long long wstr long ptr)
+@ stdcall AreShortNamesEnabled(ptr ptr)
+@ stdcall GetMachineTypeAttributes(long ptr)
+@ stdcall GetMemoryErrorHandlingCapabilities(ptr)
+@ stdcall RegisterBadMemoryNotification(ptr)
+@ stdcall ReleasePseudoConsole(ptr)
+@ stdcall UnregisterBadMemoryNotification(ptr)
