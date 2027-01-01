@@ -43,6 +43,8 @@ add_library(kernelbase MODULE
     VolumeInformation.c
     WerRegistration.c
     WerRuntime.c
+    Win11Apis.c
+    Win11Exports.c
     Wow64Directory.c
     XState.c
     ${LIBERNT_SOURCE_DIR}/sdk/lib/crt/string/wcsnlen.c
