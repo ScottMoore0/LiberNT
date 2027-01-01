@@ -278,13 +278,13 @@ ClockWndProc(HWND hwnd,
             break;
 
         default:
-            DefWindowProcW(hwnd,
-                           uMsg,
-                           wParam,
-                           lParam);
+            return DefWindowProcW(hwnd,
+                                  uMsg,
+                                  wParam,
+                                  lParam);
     }
 
-    return TRUE;
+    return 0;
 }
 
 
