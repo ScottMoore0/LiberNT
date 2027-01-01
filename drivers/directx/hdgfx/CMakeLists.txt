@@ -14,6 +14,7 @@ add_library(hdgfx MODULE
     core/hdgfx_ppgtt.c
     core/hdgfx_ring.c
     core/hdgfx_vbt.c
+    core/hdgfx_xe_mpo.c
     hdgfx_alloc.c
     hdgfx_display.c
     hdgfx_dma.c
