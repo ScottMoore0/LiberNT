@@ -1022,6 +1022,11 @@ LxSignalDeliver(
         !((StackTop > AltStack.Sp) && (StackTop <= AltStack.Sp + AltStack.Size)))
     {
         StackTop = AltStack.Sp + AltStack.Size;
+        if (AltStack.Flags & 0x80000000U)
+        {
+            RtlZeroMemory(&Thread->AltStack, sizeof(Thread->AltStack));
+            Thread->AltStack.Flags = LX_SS_DISABLE;
+        }
     }
 
     if ((AltStack.Size != 0) && (StackTop > AltStack.Sp) && (StackTop <= AltStack.Sp + AltStack.Size))
@@ -1424,21 +1429,27 @@ LX_SYSCALL(LxSysSigaltstack)
             return Result;
         if (OnStack)
             return -LX_EPERM;
-        /* TODO: SS_AUTODISARM is rejected as on WSL1; Linux 4.7+ accepts it and disarms the stack on delivery. */
-        if ((New.Flags != 0) && (New.Flags != LX_SS_ONSTACK) && (New.Flags != LX_SS_DISABLE))
-            return -LX_EINVAL;
-        if (New.Flags == LX_SS_DISABLE)
         {
-            RtlZeroMemory(&Thread->AltStack, sizeof(Thread->AltStack));
-            Thread->AltStack.Flags = LX_SS_DISABLE;
-        }
-        else
-        {
-            if (New.Size < LX_MINSIGSTKSZ)
-                return -LX_ENOMEM;
-            Thread->AltStack.Sp = New.Sp;
-            Thread->AltStack.Size = New.Size;
-            Thread->AltStack.Flags = 0;
+            ULONG AutoDisarm = New.Flags & 0x80000000U;
+            ULONG Mode = New.Flags & ~0x80000000U;
+
+            if ((Mode != 0) && (Mode != LX_SS_ONSTACK) && (Mode != LX_SS_DISABLE))
+                return -LX_EINVAL;
+            if ((Mode == LX_SS_DISABLE) && (AutoDisarm != 0))
+                return -LX_EINVAL;
+            if (Mode == LX_SS_DISABLE)
+            {
+                RtlZeroMemory(&Thread->AltStack, sizeof(Thread->AltStack));
+                Thread->AltStack.Flags = LX_SS_DISABLE;
+            }
+            else
+            {
+                if (New.Size < LX_MINSIGSTKSZ)
+                    return -LX_ENOMEM;
+                Thread->AltStack.Sp = New.Sp;
+                Thread->AltStack.Size = New.Size;
+                Thread->AltStack.Flags = AutoDisarm;
+            }
         }
     }
 
