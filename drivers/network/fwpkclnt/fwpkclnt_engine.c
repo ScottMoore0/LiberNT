@@ -94,3 +94,46 @@ uint32_t FwpTableClassify(const FWP_FILTER_TABLE *Table, const FWP_PACKET_META *
     if (MatchedIdOut) *MatchedIdOut = BestId;
     return BestAction;
 }
+
+
+int FwpParseIpv4Packet(const uint8_t *Packet, size_t Length, uint8_t Direction, FWP_PACKET_META *MetaOut)
+{
+    uint8_t Version, Ihl;
+    size_t HeaderBytes;
+
+    if (!Packet || !MetaOut || Length < 20U)
+        return 0;
+
+    Version = (uint8_t)(Packet[0] >> 4);
+    Ihl = (uint8_t)(Packet[0] & 0x0FU);
+    HeaderBytes = (size_t)Ihl * 4U;
+    if (Version != 4U || Ihl < 5U || HeaderBytes > Length)
+        return 0;
+
+    MetaOut->Direction = Direction;
+    MetaOut->Protocol = Packet[9];
+    MetaOut->SrcIpv4 = ((uint32_t)Packet[12] << 24) | ((uint32_t)Packet[13] << 16) |
+                       ((uint32_t)Packet[14] << 8)  | (uint32_t)Packet[15];
+    MetaOut->DstIpv4 = ((uint32_t)Packet[16] << 24) | ((uint32_t)Packet[17] << 16) |
+                       ((uint32_t)Packet[18] << 8)  | (uint32_t)Packet[19];
+    MetaOut->SrcPort = 0;
+    MetaOut->DstPort = 0;
+
+    if ((MetaOut->Protocol == 6U || MetaOut->Protocol == 17U) && HeaderBytes + 4U <= Length)
+    {
+        MetaOut->SrcPort = (uint16_t)(((uint16_t)Packet[HeaderBytes] << 8) | Packet[HeaderBytes + 1U]);
+        MetaOut->DstPort = (uint16_t)(((uint16_t)Packet[HeaderBytes + 2U] << 8) | Packet[HeaderBytes + 3U]);
+    }
+    return 1;
+}
+
+uint32_t FwpEvaluateIpv4Packet(const FWP_FILTER_TABLE *Table, const uint8_t *Packet, size_t Length, uint8_t Direction)
+{
+    FWP_PACKET_META Meta;
+
+    if (!Table)
+        return FWP_ACTION_PERMIT;
+    if (!FwpParseIpv4Packet(Packet, Length, Direction, &Meta))
+        return FWP_ACTION_BLOCK;
+    return FwpTableClassify(Table, &Meta, NULL);
+}

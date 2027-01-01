@@ -95,3 +95,6 @@ host_c_test(NAME tcpip.core_lock SOURCE t_core_lock.c COMPONENT ip)
 
 host_c_test(NAME tcpip.fwpkclnt_filter SOURCE t_fwpkclnt_filter.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/fwpkclnt)
+
+host_c_test(NAME tcpip.fwp_ipv4_hook SOURCE t_fwp_ipv4_hook.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/fwpkclnt)
