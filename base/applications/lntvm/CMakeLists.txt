@@ -1,0 +1,8 @@
+add_executable(lntvm
+    virtio_dev.c
+    main.c
+    lntvm.rc)
+
+set_module_type(lntvm win32cui UNICODE)
+add_importlibs(lntvm winhvplatform msvcrt kernel32 ntdll)
+add_cd_file(TARGET lntvm DESTINATION libernt/system32 FOR all)
