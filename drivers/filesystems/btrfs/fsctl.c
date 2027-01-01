@@ -39,7 +39,12 @@ BtrfsGetReparsePoint(
         Status = BtrfsReadSymlink(Fcb, &Target, &TargetLength);
         if (!NT_SUCCESS(Status)) return Status;
 
-        if (Length < Header + sizeof(ULONG) + TargetLength)
+        if (TargetLength > MAXUSHORT - sizeof(ULONG))
+        {
+            ExFreePoolWithTag(Target, TAG_BTRFS);
+            return STATUS_IO_REPARSE_DATA_INVALID;
+        }
+        if (Length < Header + sizeof(ULONG) || Length - Header - sizeof(ULONG) < TargetLength)
         {
             ExFreePoolWithTag(Target, TAG_BTRFS);
             return STATUS_BUFFER_OVERFLOW;
@@ -74,7 +79,9 @@ BtrfsLockVolume(
     KeEnterCriticalRegion();
     ExAcquireResourceExclusiveLite(&Vcb->Resource, TRUE);
 
-    if (Fcb == NULL || !Fcb->Volume)
+    if (Vcb->Dismounted)
+        Status = STATUS_VOLUME_DISMOUNTED;
+    else if (Fcb == NULL || !Fcb->Volume)
         Status = STATUS_INVALID_PARAMETER;
     else if (Vcb->Locked)
         Status = STATUS_ACCESS_DENIED;
@@ -177,6 +184,7 @@ BtrfsUserFsRequest(
         {
             NTSTATUS Status;
 
+            if (Vcb->Dismounted) return STATUS_VOLUME_DISMOUNTED;
             KeEnterCriticalRegion();
             ExAcquireResourceSharedLite(&Fcb->MainResource, TRUE);
             Status = BtrfsGetReparsePoint(Fcb, Irp->AssociatedIrp.SystemBuffer ? Irp->AssociatedIrp.SystemBuffer : Irp->UserBuffer,
@@ -186,6 +194,7 @@ BtrfsUserFsRequest(
             return Status;
         }
         case FSCTL_MARK_VOLUME_DIRTY:
+            if (Vcb->Dismounted) return STATUS_VOLUME_DISMOUNTED;
             return Vcb->Writable ? STATUS_SUCCESS : STATUS_MEDIA_WRITE_PROTECTED;
         case FSCTL_SET_REPARSE_POINT:
         case FSCTL_DELETE_REPARSE_POINT:
@@ -193,6 +202,7 @@ BtrfsUserFsRequest(
         case FSCTL_SET_SPARSE:
         case FSCTL_SET_ZERO_DATA:
             /* TODO: reparse points, compression, sparse ranges and zeroing are not changed by this driver */
+            if (Vcb->Dismounted) return STATUS_VOLUME_DISMOUNTED;
             return Vcb->Writable ? STATUS_INVALID_DEVICE_REQUEST : STATUS_MEDIA_WRITE_PROTECTED;
         default:
             return STATUS_INVALID_DEVICE_REQUEST;

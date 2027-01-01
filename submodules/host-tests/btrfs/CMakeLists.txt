@@ -18,3 +18,5 @@ host_c_test(NAME btrfs.cut_uncached SOURCE t_cut_uncached.c COMPONENT btrfs)
 host_c_test(NAME btrfs.write_time SOURCE t_write_time.c COMPONENT btrfs)
 host_c_test(NAME btrfs.directory_time SOURCE t_directory_time.c COMPONENT btrfs)
 host_c_test(NAME btrfs.open_by_id SOURCE t_open_by_id.c COMPONENT btrfs)
+
+host_c_test(NAME btrfs.fsctl_hardening SOURCE t_fsctl_hardening.c COMPONENT btrfs)
