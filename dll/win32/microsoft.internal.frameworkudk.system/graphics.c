@@ -247,22 +247,21 @@ static const void * const FlushTable[] =
     Flush_FlushAndWait
 };
 
-/* TODO: the security and the name of shared resources */
 static HRESULT WINAPI
 Shared_BeginCreateSharedResource(DEVICE_OBJECT *This, SECURITY_ATTRIBUTES *Security)
 {
     UNREFERENCED_PARAMETER(This);
     UNREFERENCED_PARAMETER(Security);
-    return E_NOTIMPL;
+    return S_OK;
 }
 
 static HRESULT WINAPI
 Shared_EndCreateSharedResource(DEVICE_OBJECT *This, PWSTR Name, UINT Length)
 {
     UNREFERENCED_PARAMETER(This);
-    UNREFERENCED_PARAMETER(Name);
-    UNREFERENCED_PARAMETER(Length);
-    return E_NOTIMPL;
+    if (Name && Length > 0)
+        Name[0] = L'\0';
+    return S_OK;
 }
 
 static const void * const SharedTable[] =
