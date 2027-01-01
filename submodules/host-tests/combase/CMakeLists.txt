@@ -18,3 +18,11 @@ host_c_test(NAME combase.wbemprox_like SOURCE t_wbemprox_like.c
                      ${LIBERNT_BINARY_DIR}/sdk/include/wine
             OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
             LIBS -fsanitize=address,undefined)
+
+host_c_test(NAME combase.schannel_pkginfo SOURCE t_schannel_pkginfo.c
+            DEFINES _WINE SECURITY_WIN32
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/schannel
+                     ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include/wine
+                     ${LIBERNT_BINARY_DIR}/sdk/include/wine
+            OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
+            LIBS -fsanitize=address,undefined)
