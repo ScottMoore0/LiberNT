@@ -1,7 +1,7 @@
 /*
  * PROJECT:     LiberNT Type-2 Hardware Virtualization Driver (lntvmm.sys)
  * LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
- * PURPOSE:     Clean-room Intel VT-x (VMX/EPT) and AMD-V (SVM/NPT) capability & exit decoder
+ * PURPOSE:     Clean-room Intel VT-x (VMX/EPT) and AMD-V (SVM/VMCB/NPT) hardware backend
  * COPYRIGHT:   Copyright 2026 LiberNT
  */
 
@@ -11,23 +11,28 @@
 #endif
 #include <string.h>
 #include <libernt/drivers/lntvmm.h>
+#include "npt_ept.h"
 
-/* AMD-V SVM VMCB exit codes (APM Vol 2 Appendix C) */
-#define SVM_EXIT_CPUID   0x072ULL
-#define SVM_EXIT_HLT     0x078ULL
-#define SVM_EXIT_IOIO    0x07BULL
-#define SVM_EXIT_MSR     0x07CULL
+#define SVM_EXIT_CPUID    0x072ULL
+#define SVM_EXIT_HLT      0x078ULL
+#define SVM_EXIT_IOIO     0x07BULL
+#define SVM_EXIT_MSR      0x07CULL
 #define SVM_EXIT_SHUTDOWN 0x07FULL
-#define SVM_EXIT_NPF     0x400ULL
+#define SVM_EXIT_NPF      0x400ULL
 
-/* Intel VT-x VMCS exit reasons (SDM Vol 3 Appendix C) */
+#define VMX_EXIT_TRIPLE_FAULT  2U
 #define VMX_EXIT_CPUID        10U
 #define VMX_EXIT_HLT          12U
 #define VMX_EXIT_IO           30U
 #define VMX_EXIT_RDMSR        31U
 #define VMX_EXIT_WRMSR        32U
 #define VMX_EXIT_EPT_VIOLATION 48U
-#define VMX_EXIT_TRIPLE_FAULT  2U
+
+#define MSR_EFER          0xC0000080U
+#define EFER_SVME         (1ULL << 12)
+#define MSR_VM_CR         0xC0010114U
+#define VM_CR_SVMDIS      (1ULL << 4)
+#define MSR_VM_HSAVE_PA   0xC0010117U
 
 uint32_t LntVmmDecodeSvmExit(uint64_t SvmExitCode)
 {
@@ -60,6 +65,9 @@ uint32_t LntVmmDecodeVmxExit(uint32_t VmxExitReason)
 
 #ifndef HOSTWDK_BUILD
 
+static PVOID LntSvmHostSaveVa = NULL;
+static PHYSICAL_ADDRESS LntSvmHostSavePa;
+
 void LntVmmArchQueryCapability(LNTVMM_CAPABILITY *Cap)
 {
     int Info[4] = { 0, 0, 0, 0 };
@@ -86,15 +94,42 @@ void LntVmmArchQueryCapability(LNTVMM_CAPABILITY *Cap)
         __cpuid(ExtFeat, (int)0x80000001U);
         if (ExtFeat[2] & (1 << 2))
         {
-            Cap->HypervisorPresent = 1;
-            Cap->BackendType = LNTVMM_BACKEND_AMD_SVM;
-            Cap->NestedPaging = 1;
+            uint64_t VmCr = __readmsr(MSR_VM_CR);
+            if (!(VmCr & VM_CR_SVMDIS))
+            {
+                Cap->HypervisorPresent = 1;
+                Cap->BackendType = LNTVMM_BACKEND_AMD_SVM;
+                Cap->NestedPaging = 1;
+            }
         }
     }
 }
 
+static BOOLEAN LntSvmEnsureEnabled(void)
+{
+    PHYSICAL_ADDRESS MaxPa;
+    uint64_t Efer;
+
+    if (!LntSvmHostSaveVa)
+    {
+        MaxPa.QuadPart = -1LL;
+        LntSvmHostSaveVa = MmAllocateContiguousMemory(LNTVMM_PAGE_SIZE, MaxPa);
+        if (!LntSvmHostSaveVa)
+            return FALSE;
+        RtlZeroMemory(LntSvmHostSaveVa, LNTVMM_PAGE_SIZE);
+        LntSvmHostSavePa = MmGetPhysicalAddress(LntSvmHostSaveVa);
+    }
+
+    Efer = __readmsr(MSR_EFER);
+    if (!(Efer & EFER_SVME))
+        __writemsr(MSR_EFER, Efer | EFER_SVME);
+    __writemsr(MSR_VM_HSAVE_PA, (uint64_t)LntSvmHostSavePa.QuadPart);
+    return TRUE;
+}
+
 int LntVmmArchRunVcpu(LNTVMM_PARTITION *Part, LNTVMM_VCPU *Vcpu, LNTVMM_EXIT_CONTEXT *ExitOut)
 {
+    LNTVMM_CAPABILITY Cap;
     uint32_t Vector = 0;
 
     UNREFERENCED_PARAMETER(Part);
@@ -109,6 +144,26 @@ int LntVmmArchRunVcpu(LNTVMM_PARTITION *Part, LNTVMM_VCPU *Vcpu, LNTVMM_EXIT_CON
     }
     if (Vcpu->Halted && LntVmmApicDeliverNext(&Vcpu->Apic, &Vector))
         Vcpu->Halted = 0;
+
+    LntVmmArchQueryCapability(&Cap);
+    if (Cap.HypervisorPresent && Cap.BackendType == LNTVMM_BACKEND_AMD_SVM && LntSvmEnsureEnabled())
+    {
+        PHYSICAL_ADDRESS MaxPa;
+        AMD_VMCB *Vmcb;
+
+        MaxPa.QuadPart = -1LL;
+        Vmcb = (AMD_VMCB *)MmAllocateContiguousMemory(sizeof(AMD_VMCB), MaxPa);
+        if (Vmcb)
+        {
+            PHYSICAL_ADDRESS VmcbPa = MmGetPhysicalAddress(Vmcb);
+            LntVmmVmcbInit(Vmcb, &Vcpu->Regs, 0);
+            LntSvmRunGuest((uint64_t)VmcbPa.QuadPart, &Vcpu->Regs);
+            LntVmmVmcbSyncOut(Vmcb, &Vcpu->Regs, ExitOut);
+            MmFreeContiguousMemory(Vmcb);
+            Vcpu->LastExit = *ExitOut;
+            return 1;
+        }
+    }
 
     ExitOut->ExitReason = LNTVMM_EXIT_HALT;
     ExitOut->Rip = Vcpu->Regs.Rip;
