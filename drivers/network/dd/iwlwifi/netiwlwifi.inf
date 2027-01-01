@@ -1,0 +1,48 @@
+; LiberNT Intel Wi-Fi 6/6E/7 (AX200/AX210/AX211/BE200) Driver
+[Version]
+Signature="$Windows NT$"
+Class=Net
+ClassGUID={4D36E972-E325-11CE-BFC1-08002BE10318}
+Provider=%LiberNT%
+DriverVer=01/01/2027,1.0.0.0
+
+[Manufacturer]
+%Intel%=Intel,NTamd64,NTarm64
+
+[Intel.NTamd64]
+%Iwl.DeviceDesc%=Iwl_Install,PCI\VEN_8086&DEV_2723
+%Iwl.DeviceDesc%=Iwl_Install,PCI\VEN_8086&DEV_2725
+%Iwl.DeviceDesc%=Iwl_Install,PCI\VEN_8086&DEV_272B
+%Iwl.DeviceDesc%=Iwl_Install,PCI\VEN_8086&DEV_51F0
+%Iwl.DeviceDesc%=Iwl_Install,PCI\VEN_8086&DEV_51F1
+
+[Intel.NTarm64]
+%Iwl.DeviceDesc%=Iwl_Install,PCI\VEN_8086&DEV_2725
+%Iwl.DeviceDesc%=Iwl_Install,PCI\VEN_8086&DEV_272B
+
+[Iwl_Install]
+Characteristics=0x84
+BusType=5
+AddReg=Iwl_Reg
+
+[Iwl_Reg]
+HKR,Ndi,Service,0,"iwlwifi"
+HKR,Ndi\Interfaces,UpperRange,0,"ndis5"
+HKR,Ndi\Interfaces,LowerRange,0,"wlan,ethernet,vwifi"
+
+[Iwl_Install.Services]
+AddService=iwlwifi,2,Iwl_Service
+
+[Iwl_Service]
+DisplayName=%Iwl.ServiceDesc%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\iwlwifi.sys
+LoadOrderGroup=NDIS
+
+[Strings]
+LiberNT="LiberNT Project"
+Intel="Intel Corporation"
+Iwl.DeviceDesc="Intel(R) Wi-Fi 6/6E/7 Wireless Adapter"
+Iwl.ServiceDesc="LiberNT Intel Wi-Fi 6/6E/7 NDIS 6.20 Driver"
