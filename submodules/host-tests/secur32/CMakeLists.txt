@@ -11,3 +11,6 @@ host_c_test(NAME secur32.open_enterprise_identity SOURCE t_open_enterprise_ident
 
 host_c_test(NAME secur32.krb5_rfc4120 SOURCE t_krb5_rfc4120.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/services/netlogon)
+
+host_c_test(NAME secur32.ad_join SOURCE t_ad_join.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/services/netlogon)
