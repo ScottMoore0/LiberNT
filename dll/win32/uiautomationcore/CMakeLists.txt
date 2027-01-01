@@ -9,6 +9,7 @@ list(APPEND SOURCE
     uia_ids.c
     uia_main.c
     uia_provider.c
+    uia_snap_tree.c
     uia_utils.c
     ${CMAKE_CURRENT_BINARY_DIR}/uiautomationcore_stubs.c
     ${CMAKE_CURRENT_BINARY_DIR}/uiautomationcore.def)
