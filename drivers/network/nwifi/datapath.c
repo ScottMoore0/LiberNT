@@ -565,6 +565,7 @@ NwifiInjectL2Frame(
 
         ASSERT(References == 2);
         NWIFI_NBL_CTX(Nbl)->SendWait = SendWait;
+        NDIS_SET_NET_BUFFER_LIST_CANCEL_ID(Nbl, SendWait);
     }
 
     InterlockedIncrement(&Adapter->PendingSends);
