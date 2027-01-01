@@ -821,13 +821,21 @@ UvcFillHeaders(
     Header->PresentationTime.Numerator = 0;
     Header->PresentationTime.Denominator = 0;
 
+    Context->FramesDelivered++;
+
     if (Header->Size >= sizeof(KSSTREAM_HEADER) + sizeof(KS_FRAME_INFO))
     {
         PKS_FRAME_INFO Info = (PKS_FRAME_INFO)(Header + 1);
+        PIKSREFERENCECLOCK Clock = NULL;
 
         RtlZeroMemory(Info, sizeof(*Info));
         Info->ExtendedHeaderSize = sizeof(KS_FRAME_INFO);
-        /* TODO: PictureNumber and DropCount when a clock is attached; Windows 11 leaves them 0 without one */
+        if (Context->Pin && NT_SUCCESS(KsPinGetReferenceClockInterface(Context->Pin, &Clock)) && Clock != NULL)
+        {
+            Info->PictureNumber = Context->FramesDelivered;
+            Info->DropCount = Context->FramesDropped;
+            Clock->lpVtbl->Release(Clock);
+        }
     }
 }
 
