@@ -12,7 +12,8 @@ list(APPEND SOURCE
     precomp.h
     ${CMAKE_CURRENT_BINARY_DIR}/netsh_stubs.c)
 
-add_executable(netsh ${SOURCE} netsh.rc ${CMAKE_CURRENT_BINARY_DIR}/netsh.def)
+include_directories(${LIBERNT_SOURCE_DIR}/drivers/network/fwpkclnt)
+add_executable(netsh ${SOURCE} advfw_rule.c netsh.rc ${CMAKE_CURRENT_BINARY_DIR}/netsh.def)
 add_pch(netsh precomp.h SOURCE)
 
 set_target_properties(netsh
