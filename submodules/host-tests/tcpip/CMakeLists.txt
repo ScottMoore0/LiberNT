@@ -98,3 +98,6 @@ host_c_test(NAME tcpip.fwpkclnt_filter SOURCE t_fwpkclnt_filter.c
 
 host_c_test(NAME tcpip.fwp_ipv4_hook SOURCE t_fwp_ipv4_hook.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/fwpkclnt)
+
+host_c_test(NAME tcpip.advfw_live SOURCE t_advfw_live.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/fwpkclnt ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/network/netsh)

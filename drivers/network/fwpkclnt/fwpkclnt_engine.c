@@ -137,3 +137,24 @@ uint32_t FwpEvaluateIpv4Packet(const FWP_FILTER_TABLE *Table, const uint8_t *Pac
         return FWP_ACTION_BLOCK;
     return FwpTableClassify(Table, &Meta, NULL);
 }
+
+FWP_FILTER_TABLE FwpkclntGlobalTable = { 1U, FWP_ACTION_PERMIT, { { 0 } } };
+
+int FwpkclntRegisterFilter(const FWP_FILTER_RULE *Rule, uint32_t *FilterIdOut)
+{
+    if (FwpkclntGlobalTable.NextId == 0U)
+        FwpTableInit(&FwpkclntGlobalTable, FWP_ACTION_PERMIT);
+    return FwpTableAddFilter(&FwpkclntGlobalTable, Rule, FilterIdOut);
+}
+
+int FwpkclntRemoveFilter(uint32_t FilterId)
+{
+    return FwpTableRemoveFilter(&FwpkclntGlobalTable, FilterId);
+}
+
+uint32_t FwpkclntClassifyIpv4(const uint8_t *Packet, size_t Length, uint8_t Direction)
+{
+    if (FwpkclntGlobalTable.NextId == 0U)
+        return FWP_ACTION_PERMIT;
+    return FwpEvaluateIpv4Packet(&FwpkclntGlobalTable, Packet, Length, Direction);
+}

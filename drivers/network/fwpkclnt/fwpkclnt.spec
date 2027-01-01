@@ -291,3 +291,7 @@
 @ stub NikEdpGetEnterpriseIdAsync0
 @ stub NikEdpGetEnterpriseIdClose0
 @ stub NikEdpNotifyProcessTokenChange0
+@ extern FwpkclntGlobalTable
+@ cdecl FwpkclntRegisterFilter(ptr ptr)
+@ cdecl FwpkclntRemoveFilter(long)
+@ cdecl FwpkclntClassifyIpv4(ptr long long)

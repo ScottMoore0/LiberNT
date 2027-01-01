@@ -59,4 +59,10 @@ uint32_t FwpTableClassify(const FWP_FILTER_TABLE *Table, const FWP_PACKET_META *
 int FwpParseIpv4Packet(const uint8_t *Packet, size_t Length, uint8_t Direction, FWP_PACKET_META *MetaOut);
 uint32_t FwpEvaluateIpv4Packet(const FWP_FILTER_TABLE *Table, const uint8_t *Packet, size_t Length, uint8_t Direction);
 
+extern FWP_FILTER_TABLE FwpkclntGlobalTable;
+
+int FwpkclntRegisterFilter(const FWP_FILTER_RULE *Rule, uint32_t *FilterIdOut);
+int FwpkclntRemoveFilter(uint32_t FilterId);
+uint32_t FwpkclntClassifyIpv4(const uint8_t *Packet, size_t Length, uint8_t Direction);
+
 #endif /* _FWPKCLNT_ENGINE_H_ */
