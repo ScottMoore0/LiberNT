@@ -10,6 +10,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define MF_FOURCC(a, b, c, d)     ((uint32_t)(uint8_t)(a) | ((uint32_t)(uint8_t)(b) << 8) |      ((uint32_t)(uint8_t)(c) << 16) | ((uint32_t)(uint8_t)(d) << 24))
 
 #define MF_CODEC_UNKNOWN    0U
@@ -27,6 +31,10 @@
 
 #define MF_MAX_VIDEO_WIDTH  7680U
 #define MF_MAX_VIDEO_HEIGHT 4320U
+
+#define MF_IMG_OK           0
+#define MF_IMG_INVALID_ARG  1
+#define MF_IMG_OVERFLOW     2
 
 typedef struct _MF_VIDEO_LAYOUT
 {
@@ -50,5 +58,19 @@ int MfValidateVideoSampleLayout(uint32_t Width, uint32_t Height, uint32_t PixelF
                                 MF_VIDEO_LAYOUT *Out);
 int MfValidateAudioSampleDesc(const MF_AUDIO_DESC *Desc, uint32_t PacketBytes);
 int MfCodecIsHwDecodeEligible(uint32_t CodecId, uint32_t Width, uint32_t Height, uint32_t BitDepth);
+
+#if defined(__LIBERNT__) || defined(LIBERNT_HOST_TEST)
+const char *MfCodecGetFfmpegDecoderName(uint32_t CodecId);
+int MfCalculateUncompressedImageSize(uint32_t FourCC,
+                                     uint32_t Width,
+                                     uint32_t Height,
+                                     uint8_t Bpp,
+                                     uint8_t Alignment,
+                                     uint32_t *SizeOut);
+#endif
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* LIBERNT_MFPLAT_CODEC_VALIDATE_H */
