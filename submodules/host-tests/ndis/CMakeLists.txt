@@ -56,3 +56,9 @@ host_c_test(NAME ndis.driver_parameters SOURCE t_ndis_parameters.c COMPONENT ndi
 
 host_c_test(NAME ndis.igc_hw SOURCE t_igc_hw.c)
 host_c_test(NAME ndis.iwlwifi_core SOURCE t_iwlwifi_core.c)
+
+add_executable(ndis_wintun_ring t_wintun_ring.c)
+target_include_directories(ndis_wintun_ring PRIVATE ${LIBERNT_HOST_SOURCE_ROOT})
+target_compile_options(ndis_wintun_ring PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer)
+target_link_options(ndis_wintun_ring PRIVATE -fsanitize=address,undefined)
+add_test(NAME ndis.wintun_ring COMMAND ndis_wintun_ring)
