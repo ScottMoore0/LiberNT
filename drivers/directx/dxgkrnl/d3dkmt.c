@@ -4332,7 +4332,11 @@ DxgkpIsDisplayOnlyAdapter(
 {
     ASSERT(Adapter != NULL);
     return Adapter->MiniportContext != NULL &&
-           (Adapter->MiniportContext->IsBasicDisplayFallback || Adapter->MiniportContext->IsDisplayOnlyDriver);
+           (Adapter->MiniportContext->IsBasicDisplayFallback ||
+            Adapter->MiniportContext->IsDisplayOnlyDriver ||
+            (!Adapter->MiniportContext->IsBasicRenderAdapter &&
+             Adapter->NumberOfVideoPresentSources != 0 &&
+             !DxgkpAdapterSupportsRender(Adapter)));
 }
 
 PDXGKRNL_ADAPTER
