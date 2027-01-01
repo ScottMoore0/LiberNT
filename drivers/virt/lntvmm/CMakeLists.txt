@@ -2,6 +2,7 @@ list(APPEND SOURCE
     vmm_core.c
     npt_ept.c
     vmexit_emu.c
+    wx_guard.c
     lntvmm.c
     lntvmm.rc)
 
