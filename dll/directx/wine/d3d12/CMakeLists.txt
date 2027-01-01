@@ -6,7 +6,8 @@
 spec2def(d3d12.dll d3d12.spec ADD_IMPORTLIB)
 
 list(APPEND SOURCE
-    d3d12_main.c)
+    d3d12_main.c
+    dxil_validate.c)
 
 remove_definitions(-DD3D_UMD_INTERFACE_VERSION=${LIBERNT_WDDM_EFFECTIVE_UMD_INTERFACE_VERSION})
 add_definitions(-DD3D_UMD_INTERFACE_VERSION=0x11000)

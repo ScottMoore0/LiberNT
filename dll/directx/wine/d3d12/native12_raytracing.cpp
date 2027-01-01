@@ -8,6 +8,7 @@
 #include "native12.h"
 #include "native12_device.h"
 #include "native12_objects.h"
+#include "dxil_validate.h"
 #include <assert.h>
 #include <vkd3d_shader.h>
 
@@ -235,8 +236,11 @@ struct Native12RuntimeData
             UINT chunk_size = Read(data + offset + 4);
             const BYTE *chunk = data + offset + 8;
             if (chunk_size > size - offset - 8) return false;
-            if (!memcmp(data + offset, "DXIL", 4) && chunk_size >= 8)
+            if (!memcmp(data + offset, "DXIL", 4))
+            {
+                if (!d3d12_validate_dxil_chunk(chunk, chunk_size, NULL)) return false;
                 program = reinterpret_cast<const UINT *>(chunk);
+            }
             else if (!memcmp(data + offset, "RDAT", 4) && !(found = ReadParts(chunk, chunk_size)))
                 return false;
         }
