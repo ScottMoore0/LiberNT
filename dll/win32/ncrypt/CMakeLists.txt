@@ -4,6 +4,7 @@ add_library(ncrypt MODULE
     keystore.c
     main.c
     protect.c
+    tpm2_ksp.c
     ${CMAKE_CURRENT_BINARY_DIR}/ncrypt_stubs.c
     ${CMAKE_CURRENT_BINARY_DIR}/ncrypt.def)
 
