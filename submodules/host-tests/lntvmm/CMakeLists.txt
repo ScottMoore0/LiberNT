@@ -9,3 +9,12 @@ host_c_test(NAME lntvmm.wsl_cli SOURCE t_wsl_cli.c
 
 host_c_test(NAME lntvmm.npt_vmcb SOURCE t_lntvmm_npt_vmcb.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include ${LIBERNT_HOST_SOURCE_ROOT}/drivers/virt/lntvmm)
+
+host_c_test(NAME lntvmm.dma_uart SOURCE t_lntvm_dma_uart.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/lntvm)
+
+host_c_test(NAME lntvmm.vmexit_emu SOURCE t_lntvmm_vmexit.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include ${LIBERNT_HOST_SOURCE_ROOT}/drivers/virt/lntvmm)
+
+host_c_test(NAME lntvmm.linux_boot SOURCE t_lntvm_linux_boot.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/lntvm)

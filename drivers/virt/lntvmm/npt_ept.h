@@ -74,7 +74,8 @@ typedef struct _AMD_VMCB
     uint64_t ExitInfo2;          /* 0x080 */
     uint64_t ExitIntInfo;        /* 0x088 */
     uint64_t NpEnable;           /* 0x090 */
-    uint8_t  Reserved2[0x0B0 - 0x098];
+    uint8_t  Reserved2[0x0A8 - 0x098];
+    uint64_t EventInj;           /* 0x0A8 */
     uint64_t NCr3;               /* 0x0B0 */
     uint64_t LbrVirt;            /* 0x0B8 */
     uint64_t VmcbClean;          /* 0x0C0 */
