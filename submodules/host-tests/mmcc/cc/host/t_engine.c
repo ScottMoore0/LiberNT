@@ -1408,4 +1408,21 @@ TestReadAhead(void)
 
     State.Disabled = TRUE;
     CHECK(!CcReadAheadNote(&State, 0, 4096, 64 * MB, &Offset, &Length));
+
+    CcReadAheadInitialize(&State);
+    Position = 0;
+    {
+        ULONG MaxWindow = 0;
+        for (i = 0; i < 128; i++)
+        {
+            if (CcReadAheadNote(&State, Position, 256 * 1024, 64 * MB, &Offset, &Length))
+            {
+                ULONG64 Ahead = (Offset + Length) - (Position + 256 * 1024);
+                if (Ahead > MaxWindow)
+                    MaxWindow = (ULONG)Ahead;
+            }
+            Position += 256 * 1024;
+        }
+        CHECK(MaxWindow == CC_READ_AHEAD_MAX);
+    }
 }
