@@ -882,3 +882,5 @@
 2669 stdcall -noname -version=0xA00+ InitThreadCoreMessagingIocp2(ptr ptr) NtUserInitThreadCoreMessagingIocp2
 2670 stdcall -noname -version=0xA00+ DrainThreadCoreMessagingCompletions2(ptr ptr long) NtUserDrainThreadCoreMessagingCompletions2
 @ stdcall -private UserTestPropertyWalkHook(long ptr ptr)
+@ stdcall -version=0xA00+ GetSystemDpiForProcess(ptr)
+@ stdcall -version=0x600+ GetTitleBarInfoEx(long ptr)

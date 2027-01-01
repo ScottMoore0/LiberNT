@@ -59,3 +59,6 @@ host_c_test(NAME win32k.font_match_replay SOURCE t_font_replay.c COMPONENT win32
     OPTIONS -Wno-incompatible-pointer-types)
 
 host_c_test(NAME win32k.wow64_pointer_info SOURCE t_wow64_pointer_info.c COMPONENT wow64win)
+
+host_c_test(NAME win32k.dpi_modern SOURCE t_dpi_modern.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/subsystems/win/win32k/user/user32/misc)
