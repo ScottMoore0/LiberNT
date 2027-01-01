@@ -40,24 +40,67 @@ int VioGpuUmdCreateContext(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Bridge,
     return 1;
 }
 
+int VioGpuUmdDestroyContext(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Bridge)
+{
+    uint32_t CtxId;
+
+    if (!Dev || !Bridge || Dev->CtxId == 0U)
+        return 0;
+
+    CtxId = Dev->CtxId;
+    if (!VioGpu3dBridgeDestroyCtx(Bridge, CtxId))
+        return 0;
+
+    memset(Dev, 0, sizeof(*Dev));
+    return 1;
+}
+
 int VioGpuUmdCreateResource(VIOGPU_UMD_DEVICE *Dev, uint32_t Width, uint32_t Height,
                             uint32_t Format, uint32_t BindFlags, uint32_t *HandleOut)
 {
     uint32_t i;
-    if (!Dev || Dev->CtxId == 0U || Width == 0U || Height == 0U || !HandleOut)
+    uint32_t Handle;
+
+    if (!Dev || Dev->CtxId == 0U || !HandleOut ||
+        Width == 0U || Height == 0U ||
+        Width > VIOGPU_UMD_MAX_DIMENSION || Height > VIOGPU_UMD_MAX_DIMENSION)
         return 0;
 
     for (i = 0; i < VIOGPU_UMD_MAX_RESOURCES; ++i)
     {
         if (!Dev->Resources[i].Active)
         {
+            if (Dev->NextResHandle == 0U)
+                Dev->NextResHandle = 1U;
+            Handle = Dev->NextResHandle++;
             Dev->Resources[i].Active = 1U;
-            Dev->Resources[i].Handle = Dev->NextResHandle++;
+            Dev->Resources[i].Handle = Handle;
             Dev->Resources[i].Width = Width;
             Dev->Resources[i].Height = Height;
             Dev->Resources[i].Format = Format;
             Dev->Resources[i].BindFlags = BindFlags;
-            *HandleOut = Dev->Resources[i].Handle;
+            Dev->ActiveResourceCount++;
+            *HandleOut = Handle;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int VioGpuUmdDestroyResource(VIOGPU_UMD_DEVICE *Dev, uint32_t Handle)
+{
+    uint32_t i;
+
+    if (!Dev || Dev->CtxId == 0U || Handle == 0U)
+        return 0;
+
+    for (i = 0; i < VIOGPU_UMD_MAX_RESOURCES; ++i)
+    {
+        if (Dev->Resources[i].Active && Dev->Resources[i].Handle == Handle)
+        {
+            memset(&Dev->Resources[i], 0, sizeof(Dev->Resources[i]));
+            if (Dev->ActiveResourceCount > 0U)
+                Dev->ActiveResourceCount--;
             return 1;
         }
     }
@@ -80,6 +123,7 @@ int VioGpuUmdRecordClear(VIOGPU_UMD_DEVICE *Dev, uint32_t BuffersMask,
 int VioGpuUmdRecordViewport(VIOGPU_UMD_DEVICE *Dev, uint32_t Width, uint32_t Height)
 {
     if (!Dev || Dev->CtxId == 0U || Width == 0U || Height == 0U ||
+        Width > VIOGPU_UMD_MAX_DIMENSION || Height > VIOGPU_UMD_MAX_DIMENSION ||
         Dev->CmdWordCount + 3U > VIOGPU_UMD_MAX_CMD_WORDS)
         return 0;
 
@@ -101,6 +145,12 @@ int VioGpuUmdRecordDraw(VIOGPU_UMD_DEVICE *Dev, uint32_t StartVertex, uint32_t V
     Dev->CmdBuf[Dev->CmdWordCount++] = VertexCount;
     Dev->CmdBuf[Dev->CmdWordCount++] = Topology;
     return 1;
+}
+
+void VioGpuUmdResetCommands(VIOGPU_UMD_DEVICE *Dev)
+{
+    if (Dev)
+        Dev->CmdWordCount = 0U;
 }
 
 int VioGpuUmdFlushToEscape(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Bridge,
@@ -126,4 +176,41 @@ int VioGpuUmdFlushToEscape(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Bridge,
     if (FenceIdOut)
         *FenceIdOut = SubReq.OutFenceId;
     return 1;
+}
+
+int VioGpuUmdSubmitSingleFrame(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Bridge,
+                               uint32_t Width, uint32_t Height, uint32_t ColorRgba,
+                               uint32_t VertexCount, VIRTIO_GPU_CMD_SUBMIT *GpuCmdOut,
+                               uint64_t *FenceIdOut)
+{
+    uint32_t ResHandle = 0U;
+    uint32_t SavedCmdWords;
+    int Ok;
+
+    if (!Dev || !Bridge || !GpuCmdOut || !FenceIdOut ||
+        Width == 0U || Height == 0U || VertexCount == 0U)
+        return 0;
+
+    SavedCmdWords = Dev->CmdWordCount;
+    if (!VioGpuUmdCreateResource(Dev, Width, Height, 1U, 1U, &ResHandle))
+        return 0;
+
+    Ok = VioGpuUmdRecordViewport(Dev, Width, Height) &&
+         VioGpuUmdRecordClear(Dev, 0x03U, ColorRgba, 0x3F800000U) &&
+         VioGpuUmdRecordDraw(Dev, 0U, VertexCount, 4U) &&
+         VioGpuUmdFlushToEscape(Dev, Bridge, GpuCmdOut, FenceIdOut);
+
+    if (!Ok)
+        Dev->CmdWordCount = SavedCmdWords;
+
+    (void)VioGpuUmdDestroyResource(Dev, ResHandle);
+    return Ok ? 1 : 0;
+}
+
+int VioGpuUmdQueryFenceComplete(const VIOGPU_UMD_DEVICE *Dev, const VIOGPU3D_UMD_BRIDGE *Bridge,
+                                uint64_t FenceId)
+{
+    if (!Dev || !Bridge || Dev->CtxId == 0U || FenceId == 0ULL || FenceId > Dev->LastFenceId)
+        return 0;
+    return VioGpu3dBridgeIsFenceComplete(Bridge, FenceId);
 }
