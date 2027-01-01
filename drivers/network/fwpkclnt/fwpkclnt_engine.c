@@ -236,3 +236,401 @@ void FwpkclntGetStats(FWP_FILTER_STATS *StatsOut)
     StatsOut->PacketsBlocked = FwpkclntGlobalTable.PacketsBlocked;
     StatsOut->PacketsPermitted = FwpkclntGlobalTable.PacketsPermitted;
 }
+
+FWP_FILTER_TABLE_V6 FwpkclntGlobalTableV6 = { 1U, FWP_ACTION_PERMIT, 0U, 0ULL, 0ULL, 0ULL, { { 0 } } };
+
+static int PrefixMatchV6(const uint8_t Addr[16], const uint8_t Net[16], uint8_t PrefixLen)
+{
+    uint8_t FullBytes;
+    uint8_t RemBits;
+    uint8_t i;
+
+    if (PrefixLen == 0U)
+        return 1;
+    if (PrefixLen > 128U)
+        return 0;
+
+    FullBytes = (uint8_t)(PrefixLen / 8U);
+    RemBits = (uint8_t)(PrefixLen % 8U);
+    for (i = 0; i < FullBytes; ++i)
+    {
+        if (Addr[i] != Net[i])
+            return 0;
+    }
+    if (RemBits != 0U)
+    {
+        uint8_t Mask = (uint8_t)(0xFFU << (8U - RemBits));
+        if ((Addr[FullBytes] & Mask) != (Net[FullBytes] & Mask))
+            return 0;
+    }
+    return 1;
+}
+
+void FwpTableV6Init(FWP_FILTER_TABLE_V6 *Table, uint32_t DefaultAction)
+{
+    if (!Table)
+        return;
+    memset(Table, 0, sizeof(*Table));
+    Table->NextId = 1U;
+    Table->DefaultAction = (DefaultAction == FWP_ACTION_BLOCK) ? FWP_ACTION_BLOCK : FWP_ACTION_PERMIT;
+}
+
+int FwpTableV6AddFilter(FWP_FILTER_TABLE_V6 *Table, const FWP_FILTER_RULE_V6 *Rule, uint32_t *FilterIdOut)
+{
+    uint32_t i;
+
+    if (!Table || !Rule || Rule->SrcPrefixLen > 128U || Rule->DstPrefixLen > 128U)
+        return 0;
+    if (Rule->Action != FWP_ACTION_PERMIT && Rule->Action != FWP_ACTION_BLOCK)
+        return 0;
+    if (Rule->SrcPortMax != 0U && Rule->SrcPortMin > Rule->SrcPortMax)
+        return 0;
+    if (Rule->DstPortMax != 0U && Rule->DstPortMin > Rule->DstPortMax)
+        return 0;
+
+    for (i = 0; i < FWP_MAX_FILTERS_V6; ++i)
+    {
+        if (!Table->Rules[i].Active)
+        {
+            Table->Rules[i] = *Rule;
+            Table->Rules[i].Name[FWP_RULE_NAME_MAX - 1U] = '\0';
+            Table->Rules[i].Active = 1U;
+            Table->Rules[i].FilterId = Table->NextId++;
+            Table->ActiveCount++;
+            if (FilterIdOut)
+                *FilterIdOut = Table->Rules[i].FilterId;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int FwpTableV6RemoveFilter(FWP_FILTER_TABLE_V6 *Table, uint32_t FilterId)
+{
+    uint32_t i;
+
+    if (!Table || FilterId == 0U)
+        return 0;
+    for (i = 0; i < FWP_MAX_FILTERS_V6; ++i)
+    {
+        if (Table->Rules[i].Active && Table->Rules[i].FilterId == FilterId)
+        {
+            memset(&Table->Rules[i], 0, sizeof(Table->Rules[i]));
+            if (Table->ActiveCount > 0U)
+                Table->ActiveCount--;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+uint32_t FwpTableV6Classify(const FWP_FILTER_TABLE_V6 *Table, const FWP_PACKET_META_V6 *Pkt, uint32_t *MatchedIdOut)
+{
+    uint32_t i;
+    uint32_t BestAction;
+    uint32_t BestId = 0U;
+    uint64_t BestWeight = 0ULL;
+    int HaveMatch = 0;
+
+    if (!Table || !Pkt)
+        return FWP_ACTION_BLOCK;
+    BestAction = Table->DefaultAction;
+
+    for (i = 0; i < FWP_MAX_FILTERS_V6; ++i)
+    {
+        const FWP_FILTER_RULE_V6 *R = &Table->Rules[i];
+        if (!R->Active || R->Direction != Pkt->Direction)
+            continue;
+        if (R->Protocol != 0U && R->Protocol != Pkt->Protocol)
+            continue;
+        if (!PrefixMatchV6(Pkt->SrcIpv6, R->SrcIpv6, R->SrcPrefixLen))
+            continue;
+        if (!PrefixMatchV6(Pkt->DstIpv6, R->DstIpv6, R->DstPrefixLen))
+            continue;
+        if (R->SrcPortMax != 0U && (Pkt->SrcPort < R->SrcPortMin || Pkt->SrcPort > R->SrcPortMax))
+            continue;
+        if (R->DstPortMax != 0U && (Pkt->DstPort < R->DstPortMin || Pkt->DstPort > R->DstPortMax))
+            continue;
+        if (!HaveMatch || R->Weight > BestWeight)
+        {
+            HaveMatch = 1;
+            BestWeight = R->Weight;
+            BestAction = R->Action;
+            BestId = R->FilterId;
+        }
+    }
+
+    if (MatchedIdOut)
+        *MatchedIdOut = BestId;
+    return BestAction;
+}
+
+int FwpParseIpv6Packet(const uint8_t *Packet, size_t Length, uint8_t Direction, FWP_PACKET_META_V6 *MetaOut)
+{
+    uint8_t NextHdr;
+    size_t Offset = 40U;
+    uint32_t ExtCount = 0U;
+
+    if (!Packet || !MetaOut || Length < 40U)
+        return 0;
+    if ((Packet[0] >> 4) != 6U)
+        return 0;
+
+    memset(MetaOut, 0, sizeof(*MetaOut));
+    MetaOut->Direction = Direction;
+    memcpy(MetaOut->SrcIpv6, Packet + 8U, 16U);
+    memcpy(MetaOut->DstIpv6, Packet + 24U, 16U);
+    NextHdr = Packet[6];
+
+    /* Walk IPv6 extension headers (Hop-by-Hop=0, Routing=43, Fragment=44, DestOpts=60) */
+    while (NextHdr == 0U || NextHdr == 43U || NextHdr == 44U || NextHdr == 60U)
+    {
+        size_t ExtLen;
+
+        if (++ExtCount > 8U)
+            return 0;
+        if (NextHdr == 44U)
+        {
+            if (Length - Offset < 8U)
+                return 0;
+            NextHdr = Packet[Offset];
+            Offset += 8U;
+        }
+        else
+        {
+            if (Length - Offset < 2U)
+                return 0;
+            ExtLen = ((size_t)Packet[Offset + 1U] + 1U) * 8U;
+            if (Length - Offset < ExtLen)
+                return 0;
+            NextHdr = Packet[Offset];
+            Offset += ExtLen;
+        }
+    }
+
+    MetaOut->Protocol = NextHdr;
+    if (NextHdr == 6U) /* TCP */
+    {
+        if (Length - Offset < 20U)
+            return 0;
+        MetaOut->SrcPort = (uint16_t)(((uint16_t)Packet[Offset] << 8) | Packet[Offset + 1U]);
+        MetaOut->DstPort = (uint16_t)(((uint16_t)Packet[Offset + 2U] << 8) | Packet[Offset + 3U]);
+        MetaOut->TcpFlags = Packet[Offset + 13U];
+    }
+    else if (NextHdr == 17U) /* UDP */
+    {
+        if (Length - Offset < 8U)
+            return 0;
+        MetaOut->SrcPort = (uint16_t)(((uint16_t)Packet[Offset] << 8) | Packet[Offset + 1U]);
+        MetaOut->DstPort = (uint16_t)(((uint16_t)Packet[Offset + 2U] << 8) | Packet[Offset + 3U]);
+    }
+
+    return 1;
+}
+
+uint32_t FwpEvaluateIpv6Packet(const FWP_FILTER_TABLE_V6 *Table, const uint8_t *Packet, size_t Length, uint8_t Direction)
+{
+    FWP_PACKET_META_V6 Meta;
+
+    if (!Table)
+        return FWP_ACTION_BLOCK;
+    if (!FwpParseIpv6Packet(Packet, Length, Direction, &Meta))
+        return Table->DefaultAction;
+    return FwpTableV6Classify(Table, &Meta, NULL);
+}
+
+uint32_t FwpkclntClassifyIpv6(const uint8_t *Packet, size_t Length, uint8_t Direction)
+{
+    uint32_t Action;
+
+    FwpkclntGlobalTableV6.PacketsEvaluated++;
+    Action = FwpEvaluateIpv6Packet(&FwpkclntGlobalTableV6, Packet, Length, Direction);
+    if (Action == FWP_ACTION_BLOCK)
+        FwpkclntGlobalTableV6.PacketsBlocked++;
+    else
+        FwpkclntGlobalTableV6.PacketsPermitted++;
+    return Action;
+}
+
+void FwpConntrackInit(FWP_CONNTRACK_TABLE *Ct)
+{
+    if (!Ct)
+        return;
+    memset(Ct, 0, sizeof(*Ct));
+}
+
+static void StoreU32Addr(uint8_t Dst[16], uint32_t Addr)
+{
+    memset(Dst, 0, 16U);
+    Dst[0] = (uint8_t)(Addr >> 24);
+    Dst[1] = (uint8_t)((Addr >> 16) & 0xFFU);
+    Dst[2] = (uint8_t)((Addr >> 8) & 0xFFU);
+    Dst[3] = (uint8_t)(Addr & 0xFFU);
+}
+
+int FwpConntrackTrackOutboundV4(FWP_CONNTRACK_TABLE *Ct, const FWP_PACKET_META *Pkt, uint8_t TcpFlags, uint64_t NowTick)
+{
+    uint8_t Local[16];
+    uint8_t Remote[16];
+    uint32_t i;
+    uint32_t FreeIdx = FWP_CONNTRACK_MAX;
+    uint32_t OldestIdx = 0U;
+    uint64_t OldestTick = UINT64_MAX;
+
+    if (!Ct || !Pkt || (Pkt->Protocol != 6U && Pkt->Protocol != 17U))
+        return 0;
+
+    StoreU32Addr(Local, Pkt->SrcIpv4);
+    StoreU32Addr(Remote, Pkt->DstIpv4);
+
+    for (i = 0; i < FWP_CONNTRACK_MAX; ++i)
+    {
+        FWP_CONNTRACK_ENTRY *E = &Ct->Entries[i];
+        if (!E->Active)
+        {
+            if (FreeIdx == FWP_CONNTRACK_MAX)
+                FreeIdx = i;
+            continue;
+        }
+        if (E->LastTick < OldestTick)
+        {
+            OldestTick = E->LastTick;
+            OldestIdx = i;
+        }
+        if (!E->IsIpv6 && E->Protocol == Pkt->Protocol &&
+            E->LocalPort == Pkt->SrcPort && E->RemotePort == Pkt->DstPort &&
+            memcmp(E->LocalAddr, Local, 4U) == 0 && memcmp(E->RemoteAddr, Remote, 4U) == 0)
+        {
+            if (Pkt->Protocol == 6U && (TcpFlags & FWP_TCP_FLAG_RST))
+            {
+                memset(E, 0, sizeof(*E));
+                if (Ct->ActiveCount > 0U)
+                    Ct->ActiveCount--;
+                return 1;
+            }
+            E->LastTick = NowTick;
+            if (Pkt->Protocol == 6U && (TcpFlags & FWP_TCP_FLAG_FIN))
+                E->State = 2U;
+            return 1;
+        }
+    }
+
+    if (Pkt->Protocol == 6U && (TcpFlags & FWP_TCP_FLAG_RST))
+        return 1;
+
+    if (FreeIdx == FWP_CONNTRACK_MAX)
+    {
+        FreeIdx = OldestIdx;
+        if (Ct->ActiveCount > 0U)
+            Ct->ActiveCount--;
+    }
+
+    memset(&Ct->Entries[FreeIdx], 0, sizeof(Ct->Entries[FreeIdx]));
+    Ct->Entries[FreeIdx].Active = 1U;
+    Ct->Entries[FreeIdx].IsIpv6 = 0U;
+    Ct->Entries[FreeIdx].Protocol = Pkt->Protocol;
+    Ct->Entries[FreeIdx].State = 1U;
+    memcpy(Ct->Entries[FreeIdx].LocalAddr, Local, 4U);
+    memcpy(Ct->Entries[FreeIdx].RemoteAddr, Remote, 4U);
+    Ct->Entries[FreeIdx].LocalPort = Pkt->SrcPort;
+    Ct->Entries[FreeIdx].RemotePort = Pkt->DstPort;
+    Ct->Entries[FreeIdx].LastTick = NowTick;
+    Ct->ActiveCount++;
+    return 1;
+}
+
+int FwpConntrackMatchInboundV4(FWP_CONNTRACK_TABLE *Ct, const FWP_PACKET_META *Pkt, uint8_t TcpFlags, uint64_t NowTick)
+{
+    uint8_t Remote[16];
+    uint8_t Local[16];
+    uint32_t i;
+
+    if (!Ct || !Pkt || (Pkt->Protocol != 6U && Pkt->Protocol != 17U))
+        return 0;
+
+    StoreU32Addr(Remote, Pkt->SrcIpv4);
+    StoreU32Addr(Local, Pkt->DstIpv4);
+
+    for (i = 0; i < FWP_CONNTRACK_MAX; ++i)
+    {
+        FWP_CONNTRACK_ENTRY *E = &Ct->Entries[i];
+        if (!E->Active || E->IsIpv6 || E->Protocol != Pkt->Protocol)
+            continue;
+        if (E->LocalPort == Pkt->DstPort && E->RemotePort == Pkt->SrcPort &&
+            memcmp(E->LocalAddr, Local, 4U) == 0 && memcmp(E->RemoteAddr, Remote, 4U) == 0)
+        {
+            if (Pkt->Protocol == 6U && (TcpFlags & FWP_TCP_FLAG_RST))
+            {
+                memset(E, 0, sizeof(*E));
+                if (Ct->ActiveCount > 0U)
+                    Ct->ActiveCount--;
+            }
+            else
+            {
+                E->LastTick = NowTick;
+                if (Pkt->Protocol == 6U && (TcpFlags & FWP_TCP_FLAG_FIN))
+                    E->State = 2U;
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+uint32_t FwpConntrackExpire(FWP_CONNTRACK_TABLE *Ct, uint64_t NowTick, uint64_t TimeoutTicks)
+{
+    uint32_t i;
+    uint32_t Expired = 0U;
+
+    if (!Ct)
+        return 0U;
+    for (i = 0; i < FWP_CONNTRACK_MAX; ++i)
+    {
+        FWP_CONNTRACK_ENTRY *E = &Ct->Entries[i];
+        if (E->Active && NowTick >= E->LastTick && (NowTick - E->LastTick) >= TimeoutTicks)
+        {
+            memset(E, 0, sizeof(*E));
+            if (Ct->ActiveCount > 0U)
+                Ct->ActiveCount--;
+            Expired++;
+        }
+    }
+    return Expired;
+}
+
+uint32_t FwpEvaluateIpv4Stateful(const FWP_FILTER_TABLE *Table, FWP_CONNTRACK_TABLE *Ct,
+                                 const uint8_t *Packet, size_t Length, uint8_t Direction, uint64_t NowTick)
+{
+    FWP_PACKET_META Meta;
+    uint8_t TcpFlags = 0U;
+    uint32_t Action;
+    uint32_t MatchedId = 0U;
+
+    if (!Table)
+        return FWP_ACTION_BLOCK;
+    if (!FwpParseIpv4Packet(Packet, Length, Direction, &Meta))
+        return Table->DefaultAction;
+
+    if (Meta.Protocol == 6U)
+    {
+        size_t Ihl = (size_t)(Packet[0] & 0x0FU) * 4U;
+        if (Length >= Ihl + 14U)
+            TcpFlags = Packet[Ihl + 13U];
+    }
+
+    if (Direction == FWP_DIR_INBOUND && Ct != NULL)
+    {
+        /* Explicit inbound BLOCK rule still overrides conntrack; default BLOCK allows tracked return flows */
+        Action = FwpTableClassify(Table, &Meta, &MatchedId);
+        if (MatchedId != 0U)
+            return Action;
+        if (FwpConntrackMatchInboundV4(Ct, &Meta, TcpFlags, NowTick))
+            return FWP_ACTION_PERMIT;
+        return Action;
+    }
+
+    Action = FwpTableClassify(Table, &Meta, NULL);
+    if (Direction == FWP_DIR_OUTBOUND && Action == FWP_ACTION_PERMIT && Ct != NULL)
+        FwpConntrackTrackOutboundV4(Ct, &Meta, TcpFlags, NowTick);
+    return Action;
+}

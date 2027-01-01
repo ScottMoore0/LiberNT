@@ -297,3 +297,4 @@
 @ cdecl FwpkclntClassifyIpv4(ptr long long)
 @ stdcall FwpkclntClassifyIpv4Live(ptr long long)
 @ stdcall FwpkclntControlRequest(long ptr long long ptr)
+@ stdcall FwpkclntClassifyIpv6Live(ptr long long)

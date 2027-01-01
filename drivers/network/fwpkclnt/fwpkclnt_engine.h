@@ -91,4 +91,91 @@ void FwpkclntClearFilters(void);
 uint32_t FwpkclntClassifyIpv4(const uint8_t *Packet, size_t Length, uint8_t Direction);
 void FwpkclntGetStats(FWP_FILTER_STATS *StatsOut);
 
+
+/* Stateful connection tracking and IPv6 WFP filter extensions */
+#define FWP_MAX_FILTERS_V6      64U
+#define FWP_CONNTRACK_MAX       128U
+#define FWP_TCP_FLAG_FIN        0x01U
+#define FWP_TCP_FLAG_SYN        0x02U
+#define FWP_TCP_FLAG_RST        0x04U
+#define FWP_TCP_FLAG_ACK        0x10U
+
+typedef struct _FWP_FILTER_RULE_V6
+{
+    uint32_t Active;
+    uint32_t FilterId;
+    uint64_t Weight;
+    uint32_t Action;
+    uint8_t  Direction;
+    uint8_t  Protocol;      /* 0 = any, 6 = TCP, 17 = UDP, 58 = ICMPv6 */
+    uint8_t  SrcPrefixLen;  /* 0..128 */
+    uint8_t  DstPrefixLen;  /* 0..128 */
+    uint8_t  SrcIpv6[16];
+    uint8_t  DstIpv6[16];
+    uint16_t SrcPortMin;
+    uint16_t SrcPortMax;
+    uint16_t DstPortMin;
+    uint16_t DstPortMax;
+    char     Name[FWP_RULE_NAME_MAX];
+} FWP_FILTER_RULE_V6;
+
+typedef struct _FWP_PACKET_META_V6
+{
+    uint8_t  Direction;
+    uint8_t  Protocol;
+    uint8_t  SrcIpv6[16];
+    uint8_t  DstIpv6[16];
+    uint16_t SrcPort;
+    uint16_t DstPort;
+    uint8_t  TcpFlags;
+} FWP_PACKET_META_V6;
+
+typedef struct _FWP_FILTER_TABLE_V6
+{
+    uint32_t NextId;
+    uint32_t DefaultAction;
+    uint32_t ActiveCount;
+    uint64_t PacketsEvaluated;
+    uint64_t PacketsBlocked;
+    uint64_t PacketsPermitted;
+    FWP_FILTER_RULE_V6 Rules[FWP_MAX_FILTERS_V6];
+} FWP_FILTER_TABLE_V6;
+
+typedef struct _FWP_CONNTRACK_ENTRY
+{
+    uint32_t Active;
+    uint8_t  IsIpv6;
+    uint8_t  Protocol;
+    uint8_t  State;         /* 1 = established/open, 2 = closing */
+    uint8_t  Reserved;
+    uint8_t  LocalAddr[16];
+    uint8_t  RemoteAddr[16];
+    uint16_t LocalPort;
+    uint16_t RemotePort;
+    uint64_t LastTick;
+} FWP_CONNTRACK_ENTRY;
+
+typedef struct _FWP_CONNTRACK_TABLE
+{
+    uint32_t ActiveCount;
+    FWP_CONNTRACK_ENTRY Entries[FWP_CONNTRACK_MAX];
+} FWP_CONNTRACK_TABLE;
+
+void FwpTableV6Init(FWP_FILTER_TABLE_V6 *Table, uint32_t DefaultAction);
+int FwpTableV6AddFilter(FWP_FILTER_TABLE_V6 *Table, const FWP_FILTER_RULE_V6 *Rule, uint32_t *FilterIdOut);
+int FwpTableV6RemoveFilter(FWP_FILTER_TABLE_V6 *Table, uint32_t FilterId);
+uint32_t FwpTableV6Classify(const FWP_FILTER_TABLE_V6 *Table, const FWP_PACKET_META_V6 *Pkt, uint32_t *MatchedIdOut);
+int FwpParseIpv6Packet(const uint8_t *Packet, size_t Length, uint8_t Direction, FWP_PACKET_META_V6 *MetaOut);
+uint32_t FwpEvaluateIpv6Packet(const FWP_FILTER_TABLE_V6 *Table, const uint8_t *Packet, size_t Length, uint8_t Direction);
+
+void FwpConntrackInit(FWP_CONNTRACK_TABLE *Ct);
+int FwpConntrackTrackOutboundV4(FWP_CONNTRACK_TABLE *Ct, const FWP_PACKET_META *Pkt, uint8_t TcpFlags, uint64_t NowTick);
+int FwpConntrackMatchInboundV4(FWP_CONNTRACK_TABLE *Ct, const FWP_PACKET_META *Pkt, uint8_t TcpFlags, uint64_t NowTick);
+uint32_t FwpConntrackExpire(FWP_CONNTRACK_TABLE *Ct, uint64_t NowTick, uint64_t TimeoutTicks);
+uint32_t FwpEvaluateIpv4Stateful(const FWP_FILTER_TABLE *Table, FWP_CONNTRACK_TABLE *Ct,
+                                 const uint8_t *Packet, size_t Length, uint8_t Direction, uint64_t NowTick);
+
+extern FWP_FILTER_TABLE_V6 FwpkclntGlobalTableV6;
+uint32_t FwpkclntClassifyIpv6(const uint8_t *Packet, size_t Length, uint8_t Direction);
+
 #endif /* _FWPKCLNT_ENGINE_H_ */

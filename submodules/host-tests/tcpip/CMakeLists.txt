@@ -101,3 +101,9 @@ host_c_test(NAME tcpip.fwp_ipv4_hook SOURCE t_fwp_ipv4_hook.c
 
 host_c_test(NAME tcpip.advfw_live SOURCE t_advfw_live.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/fwpkclnt ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/network/netsh)
+
+add_executable(tcpip_fwpkclnt_stateful_v6 t_fwpkclnt_stateful_v6.c)
+target_include_directories(tcpip_fwpkclnt_stateful_v6 PRIVATE ${LIBERNT_HOST_SOURCE_ROOT} ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/fwpkclnt)
+target_compile_options(tcpip_fwpkclnt_stateful_v6 PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer)
+target_link_options(tcpip_fwpkclnt_stateful_v6 PRIVATE -fsanitize=address,undefined)
+add_test(NAME tcpip.fwpkclnt_stateful_v6 COMMAND tcpip_fwpkclnt_stateful_v6)

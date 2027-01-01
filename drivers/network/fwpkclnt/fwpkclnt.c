@@ -68,6 +68,27 @@ FwpkclntClassifyIpv4Live(
     return Action;
 }
 
+
+ULONG
+NTAPI
+FwpkclntClassifyIpv6Live(
+    _In_reads_bytes_(Length) const UCHAR *Packet,
+    _In_ ULONG Length,
+    _In_ UCHAR Direction)
+{
+    KIRQL OldIrql;
+    ULONG Action;
+
+    if (FwpkclntGlobalTableV6.ActiveCount == 0U)
+        return FWP_ACTION_PERMIT;
+
+    FwpkclntEnsureInit();
+    KeAcquireSpinLock(&FwpkclntLock, &OldIrql);
+    Action = FwpkclntClassifyIpv6(Packet, Length, Direction);
+    KeReleaseSpinLock(&FwpkclntLock, OldIrql);
+    return Action;
+}
+
 NTSTATUS
 NTAPI
 FwpkclntControlRequest(
