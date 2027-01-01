@@ -1,5 +1,6 @@
 add_executable(lntvm
     virtio_dev.c
+    vq_uart.c
     main.c
     lntvm.rc)
 
