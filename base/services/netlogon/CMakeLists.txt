@@ -10,6 +10,7 @@ list(APPEND SOURCE
     discovery.c
     krb5_codec.c
     ad_join.c
+    ad_wire.c
     rpcserver.c
     precomp.h)
 

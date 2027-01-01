@@ -2,6 +2,7 @@ spec2def(gpapi.dll gpapi.spec ADD_IMPORTLIB)
 
 add_library(gpapi MODULE
     polparse.c
+    gpapi_apply.c
     gpapi.c
     gpapi.rc
     ${CMAKE_CURRENT_BINARY_DIR}/gpapi.def)

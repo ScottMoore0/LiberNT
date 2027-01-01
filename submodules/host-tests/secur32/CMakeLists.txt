@@ -14,3 +14,6 @@ host_c_test(NAME secur32.krb5_rfc4120 SOURCE t_krb5_rfc4120.c
 
 host_c_test(NAME secur32.ad_join SOURCE t_ad_join.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/services/netlogon)
+
+host_c_test(NAME secur32.ad_wire_gpapi SOURCE t_ad_wire_gpapi.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/services/netlogon ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/gpapi)
