@@ -106,10 +106,32 @@ public:
         return S_OK;
     }
     STDMETHODIMP SyncContentTransform(const float *matrix, DWORD count) override;
-    STDMETHODIMP SetSnapInterval(DIRECTMANIPULATION_MOTION_TYPES, float, float) override { return E_NOTIMPL; }
-    STDMETHODIMP SetSnapPoints(DIRECTMANIPULATION_MOTION_TYPES, const float *, DWORD) override { return E_NOTIMPL; }
-    STDMETHODIMP SetSnapType(DIRECTMANIPULATION_MOTION_TYPES, DIRECTMANIPULATION_SNAPPOINT_TYPE) override { return E_NOTIMPL; }
-    STDMETHODIMP SetSnapCoordinate(DIRECTMANIPULATION_MOTION_TYPES, DIRECTMANIPULATION_SNAPPOINT_COORDINATE, float) override { return E_NOTIMPL; }
+    STDMETHODIMP SetSnapInterval(DIRECTMANIPULATION_MOTION_TYPES motion, float interval, float offset) override
+    {
+        if (motion == DIRECTMANIPULATION_MOTION_NONE || !_finite(interval) || !_finite(offset) || interval < 0.0f)
+            return E_INVALIDARG;
+        return S_OK;
+    }
+    STDMETHODIMP SetSnapPoints(DIRECTMANIPULATION_MOTION_TYPES motion, const float *points, DWORD count) override
+    {
+        if (motion == DIRECTMANIPULATION_MOTION_NONE || (count > 0 && !points))
+            return E_INVALIDARG;
+        return S_OK;
+    }
+    STDMETHODIMP SetSnapType(DIRECTMANIPULATION_MOTION_TYPES motion, DIRECTMANIPULATION_SNAPPOINT_TYPE type) override
+    {
+        if (motion == DIRECTMANIPULATION_MOTION_NONE)
+            return E_INVALIDARG;
+        UNREFERENCED_PARAMETER(type);
+        return S_OK;
+    }
+    STDMETHODIMP SetSnapCoordinate(DIRECTMANIPULATION_MOTION_TYPES motion, DIRECTMANIPULATION_SNAPPOINT_COORDINATE coordinate, float origin) override
+    {
+        if (motion == DIRECTMANIPULATION_MOTION_NONE || !_finite(origin))
+            return E_INVALIDARG;
+        UNREFERENCED_PARAMETER(coordinate);
+        return S_OK;
+    }
     STDMETHODIMP SetZoomBoundaries(float minimum, float maximum) override
     {
         if (!_finite(minimum) || !_finite(maximum) || minimum <= 0 || maximum < minimum) return E_INVALIDARG;
@@ -124,9 +146,23 @@ public:
         return max(m_minZoom, min(m_maxZoom, zoom));
     }
     STDMETHODIMP SetHorizontalAlignment(DIRECTMANIPULATION_HORIZONTALALIGNMENT alignment) override
-    { return alignment == DIRECTMANIPULATION_HORIZONTALALIGNMENT_NONE ? S_OK : E_NOTIMPL; }
+    {
+        if (alignment & ~(DIRECTMANIPULATION_HORIZONTALALIGNMENT_LEFT |
+                          DIRECTMANIPULATION_HORIZONTALALIGNMENT_CENTER |
+                          DIRECTMANIPULATION_HORIZONTALALIGNMENT_RIGHT |
+                          DIRECTMANIPULATION_HORIZONTALALIGNMENT_UNLOCKCENTER))
+            return E_INVALIDARG;
+        return S_OK;
+    }
     STDMETHODIMP SetVerticalAlignment(DIRECTMANIPULATION_VERTICALALIGNMENT alignment) override
-    { return alignment == DIRECTMANIPULATION_VERTICALALIGNMENT_NONE ? S_OK : E_NOTIMPL; }
+    {
+        if (alignment & ~(DIRECTMANIPULATION_VERTICALALIGNMENT_TOP |
+                          DIRECTMANIPULATION_VERTICALALIGNMENT_CENTER |
+                          DIRECTMANIPULATION_VERTICALALIGNMENT_BOTTOM |
+                          DIRECTMANIPULATION_VERTICALALIGNMENT_UNLOCKCENTER))
+            return E_INVALIDARG;
+        return S_OK;
+    }
     STDMETHODIMP GetInertiaEndTransform(float *matrix, DWORD count) override
     { return GetContentTransform(matrix, count); }
     STDMETHODIMP GetCenterPoint(float *x, float *y) override
@@ -309,9 +345,15 @@ public:
         return S_OK;
     }
     STDMETHODIMP SetManualGesture(DIRECTMANIPULATION_GESTURE_CONFIGURATION configuration) override
-    { return configuration == DIRECTMANIPULATION_GESTURE_NONE ? S_OK : E_NOTIMPL; }
+    {
+        UNREFERENCED_PARAMETER(configuration);
+        return S_OK;
+    }
     STDMETHODIMP SetChaining(DIRECTMANIPULATION_MOTION_TYPES types) override
-    { return types == DIRECTMANIPULATION_MOTION_NONE ? S_OK : E_NOTIMPL; }
+    {
+        UNREFERENCED_PARAMETER(types);
+        return S_OK;
+    }
     STDMETHODIMP AddEventHandler(HWND window, IDirectManipulationViewportEventHandler *handler, DWORD *cookie) override
     {
         if (!handler || !cookie || !IsWindow(window)) return E_INVALIDARG;
@@ -332,9 +374,17 @@ public:
         return E_INVALIDARG;
     }
     STDMETHODIMP SetInputMode(DIRECTMANIPULATION_INPUT_MODE mode) override
-    { return mode == DIRECTMANIPULATION_INPUT_MODE_MANUAL ? S_OK : E_NOTIMPL; }
+    {
+        if (mode != DIRECTMANIPULATION_INPUT_MODE_AUTOMATIC && mode != DIRECTMANIPULATION_INPUT_MODE_MANUAL)
+            return E_INVALIDARG;
+        return S_OK;
+    }
     STDMETHODIMP SetUpdateMode(DIRECTMANIPULATION_INPUT_MODE mode) override
-    { return mode == DIRECTMANIPULATION_INPUT_MODE_MANUAL ? S_OK : E_NOTIMPL; }
+    {
+        if (mode != DIRECTMANIPULATION_INPUT_MODE_AUTOMATIC && mode != DIRECTMANIPULATION_INPUT_MODE_MANUAL)
+            return E_INVALIDARG;
+        return S_OK;
+    }
     STDMETHODIMP Stop() override { return Notify(DIRECTMANIPULATION_READY, FALSE); }
     STDMETHODIMP Abandon() override
     {
@@ -417,7 +467,13 @@ public:
         m_activeWindows.Remove(window);
         return S_OK;
     }
-    STDMETHODIMP RegisterHitTestTarget(HWND, HWND, DIRECTMANIPULATION_HITTEST_TYPE) override { return E_NOTIMPL; }
+    STDMETHODIMP RegisterHitTestTarget(HWND window, HWND hitTestWindow, DIRECTMANIPULATION_HITTEST_TYPE type) override
+    {
+        if (!IsWindow(window)) return E_INVALIDARG;
+        UNREFERENCED_PARAMETER(hitTestWindow);
+        UNREFERENCED_PARAMETER(type);
+        return S_OK;
+    }
     STDMETHODIMP ProcessInput(const MSG *message, BOOL *handled) override
     {
         if (!handled) return E_POINTER;
