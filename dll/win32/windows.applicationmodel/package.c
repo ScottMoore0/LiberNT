@@ -317,18 +317,72 @@ static HRESULT WINAPI storage_item_GetBasicPropertiesAsync( IStorageItem *iface,
     return E_NOTIMPL;
 }
 
+static HRESULT WINAPI storage_item_get_Path( IStorageItem *iface, HSTRING *value );
+
 static HRESULT WINAPI storage_item_get_Name( IStorageItem *iface, HSTRING *value )
 {
+#ifdef __LIBERNT__
+    HSTRING path = NULL;
+    const WCHAR *raw;
+    UINT32 len = 0, end, start;
+    HRESULT hr;
+
+    if (!value) return E_INVALIDARG;
+    *value = NULL;
+    hr = storage_item_get_Path( iface, &path );
+    if (FAILED(hr)) return hr;
+    raw = WindowsGetStringRawBuffer( path, &len );
+    end = len;
+    while (end > 0 && (raw[end - 1] == L'\\' || raw[end - 1] == L'/'))
+        end--;
+    start = end;
+    while (start > 0 && raw[start - 1] != L'\\' && raw[start - 1] != L'/')
+        start--;
+    hr = WindowsCreateString( raw + start, end - start, value );
+    WindowsDeleteString( path );
+    return hr;
+#else
     FIXME( "iface %p, value %p stub!\n", iface, value );
     return E_NOTIMPL;
+#endif
 }
 
 static HRESULT WINAPI storage_item_get_Path( IStorageItem *iface, HSTRING *value )
 {
     WCHAR buffer[MAX_PATH];
     HRESULT hr;
+#ifdef __LIBERNT__
+    UINT32 length = 0;
+    LONG err;
+#endif
 
     TRACE( "iface %p, value %p\n", iface, value );
+
+#ifdef __LIBERNT__
+    if (!value) return E_INVALIDARG;
+    *value = NULL;
+    err = GetCurrentPackagePath( &length, NULL );
+    if (err == ERROR_INSUFFICIENT_BUFFER && length > 0)
+    {
+        WCHAR *pkg_path = calloc( length, sizeof(WCHAR) );
+        if (!pkg_path) return E_OUTOFMEMORY;
+        err = GetCurrentPackagePath( &length, pkg_path );
+        if (err == ERROR_SUCCESS)
+        {
+            UINT32 slen = (length > 0 && pkg_path[length - 1] == 0) ? (length - 1) : length;
+            hr = WindowsCreateString( pkg_path, slen, value );
+            free( pkg_path );
+            return hr;
+        }
+        free( pkg_path );
+        if (err != APPMODEL_ERROR_NO_PACKAGE)
+            return HRESULT_FROM_WIN32( err );
+    }
+    else if (err != ERROR_SUCCESS && err != APPMODEL_ERROR_NO_PACKAGE)
+    {
+        return HRESULT_FROM_WIN32( err );
+    }
+#endif
 
     if (!GetModuleFileNameW( NULL, buffer, MAX_PATH )) return HRESULT_FROM_WIN32( GetLastError() );
     if (FAILED( hr = PathCchRemoveFileSpec( buffer, ARRAY_SIZE(buffer) ) )) return hr;
@@ -350,8 +404,15 @@ static HRESULT WINAPI storage_item_get_DateCreated( IStorageItem *iface, DateTim
 
 static HRESULT WINAPI storage_item_IsOfType( IStorageItem *iface, StorageItemTypes type, boolean *value )
 {
+#ifdef __LIBERNT__
+    (void)iface;
+    if (!value) return E_INVALIDARG;
+    *value = (type == StorageItemTypes_Folder) ? 1 : 0;
+    return S_OK;
+#else
     FIXME( "iface %p, type %d, value %p stub!\n", iface, type, value );
     return E_NOTIMPL;
+#endif
 }
 
 static const struct IStorageItemVtbl storage_item_vtbl =
@@ -445,10 +506,264 @@ static HRESULT WINAPI package_GetTrustLevel( IPackage *iface, TrustLevel *trust_
     return E_NOTIMPL;
 }
 
+#ifdef __LIBERNT__
+struct package_id
+{
+    IPackageId IPackageId_iface;
+    LONG ref;
+    HSTRING name;
+    HSTRING publisher;
+    HSTRING publisher_id;
+    HSTRING resource_id;
+    HSTRING full_name;
+    HSTRING family_name;
+    PackageVersion version;
+    __x_ABI_CWindows_CSystem_CProcessorArchitecture architecture;
+};
+
+static inline struct package_id *impl_from_IPackageId( IPackageId *iface )
+{
+    return CONTAINING_RECORD( iface, struct package_id, IPackageId_iface );
+}
+
+static void free_package_id( struct package_id *impl )
+{
+    if (!impl) return;
+    if (impl->name) WindowsDeleteString( impl->name );
+    if (impl->publisher) WindowsDeleteString( impl->publisher );
+    if (impl->publisher_id) WindowsDeleteString( impl->publisher_id );
+    if (impl->resource_id) WindowsDeleteString( impl->resource_id );
+    if (impl->full_name) WindowsDeleteString( impl->full_name );
+    if (impl->family_name) WindowsDeleteString( impl->family_name );
+    free( impl );
+}
+
+static HRESULT create_hstring_opt( PCWSTR text, HSTRING *out )
+{
+    *out = NULL;
+    if (!text || !*text) return S_OK;
+    return WindowsCreateString( text, (UINT32)wcslen( text ), out );
+}
+
+static HRESULT query_appmodel_hstring( LONG (WINAPI *fn)(UINT32 *, PWSTR), HSTRING *out )
+{
+    UINT32 len = 0;
+    LONG err;
+    WCHAR *buf;
+    HRESULT hr;
+
+    *out = NULL;
+    err = fn( &len, NULL );
+    if (err != ERROR_INSUFFICIENT_BUFFER || !len)
+        return err == ERROR_SUCCESS ? S_OK : HRESULT_FROM_WIN32( err );
+    buf = calloc( len, sizeof(WCHAR) );
+    if (!buf) return E_OUTOFMEMORY;
+    err = fn( &len, buf );
+    if (err != ERROR_SUCCESS)
+    {
+        free( buf );
+        return HRESULT_FROM_WIN32( err );
+    }
+    hr = WindowsCreateString( buf, (len > 0 && buf[len - 1] == 0) ? (len - 1) : len, out );
+    free( buf );
+    return hr;
+}
+
+static HRESULT WINAPI package_id_QueryInterface( IPackageId *iface, REFIID iid, void **out )
+{
+    struct package_id *impl = impl_from_IPackageId( iface );
+    if (!out) return E_POINTER;
+    if (IsEqualGUID( iid, &IID_IUnknown ) ||
+        IsEqualGUID( iid, &IID_IInspectable ) ||
+        IsEqualGUID( iid, &IID_IAgileObject ) ||
+        IsEqualGUID( iid, &IID_IPackageId ))
+    {
+        *out = &impl->IPackageId_iface;
+        IInspectable_AddRef( (IInspectable *)*out );
+        return S_OK;
+    }
+    *out = NULL;
+    return E_NOINTERFACE;
+}
+
+static ULONG WINAPI package_id_AddRef( IPackageId *iface )
+{
+    return InterlockedIncrement( &impl_from_IPackageId( iface )->ref );
+}
+
+static ULONG WINAPI package_id_Release( IPackageId *iface )
+{
+    struct package_id *impl = impl_from_IPackageId( iface );
+    ULONG ref = InterlockedDecrement( &impl->ref );
+    if (!ref) free_package_id( impl );
+    return ref;
+}
+
+static HRESULT WINAPI package_id_GetIids( IPackageId *iface, ULONG *iid_count, IID **iids )
+{
+    IID *out;
+    (void)iface;
+    if (!iid_count || !iids) return E_POINTER;
+    *iid_count = 0;
+    *iids = NULL;
+    out = CoTaskMemAlloc( sizeof(*out) );
+    if (!out) return E_OUTOFMEMORY;
+    *out = IID_IPackageId;
+    *iid_count = 1;
+    *iids = out;
+    return S_OK;
+}
+
+static HRESULT WINAPI package_id_GetRuntimeClassName( IPackageId *iface, HSTRING *class_name )
+{
+    static const WCHAR name[] = L"Windows.ApplicationModel.PackageId";
+    (void)iface;
+    if (!class_name) return E_POINTER;
+    return WindowsCreateString( name, ARRAY_SIZE(name) - 1, class_name );
+}
+
+static HRESULT WINAPI package_id_GetTrustLevel( IPackageId *iface, TrustLevel *trust_level )
+{
+    (void)iface;
+    if (!trust_level) return E_POINTER;
+    *trust_level = BaseTrust;
+    return S_OK;
+}
+
+static HRESULT WINAPI package_id_get_Name( IPackageId *iface, HSTRING *value )
+{
+    if (!value) return E_INVALIDARG;
+    return WindowsDuplicateString( impl_from_IPackageId( iface )->name, value );
+}
+
+static HRESULT WINAPI package_id_get_Version( IPackageId *iface, PackageVersion *value )
+{
+    if (!value) return E_INVALIDARG;
+    *value = impl_from_IPackageId( iface )->version;
+    return S_OK;
+}
+
+static HRESULT WINAPI package_id_get_Architecture( IPackageId *iface, __x_ABI_CWindows_CSystem_CProcessorArchitecture *value )
+{
+    if (!value) return E_INVALIDARG;
+    *value = impl_from_IPackageId( iface )->architecture;
+    return S_OK;
+}
+
+static HRESULT WINAPI package_id_get_ResourceId( IPackageId *iface, HSTRING *value )
+{
+    if (!value) return E_INVALIDARG;
+    return WindowsDuplicateString( impl_from_IPackageId( iface )->resource_id, value );
+}
+
+static HRESULT WINAPI package_id_get_Publisher( IPackageId *iface, HSTRING *value )
+{
+    if (!value) return E_INVALIDARG;
+    return WindowsDuplicateString( impl_from_IPackageId( iface )->publisher, value );
+}
+
+static HRESULT WINAPI package_id_get_PublisherId( IPackageId *iface, HSTRING *value )
+{
+    if (!value) return E_INVALIDARG;
+    return WindowsDuplicateString( impl_from_IPackageId( iface )->publisher_id, value );
+}
+
+static HRESULT WINAPI package_id_get_FullName( IPackageId *iface, HSTRING *value )
+{
+    if (!value) return E_INVALIDARG;
+    return WindowsDuplicateString( impl_from_IPackageId( iface )->full_name, value );
+}
+
+static HRESULT WINAPI package_id_get_FamilyName( IPackageId *iface, HSTRING *value )
+{
+    if (!value) return E_INVALIDARG;
+    return WindowsDuplicateString( impl_from_IPackageId( iface )->family_name, value );
+}
+
+static const struct IPackageIdVtbl package_id_vtbl =
+{
+    package_id_QueryInterface,
+    package_id_AddRef,
+    package_id_Release,
+    package_id_GetIids,
+    package_id_GetRuntimeClassName,
+    package_id_GetTrustLevel,
+    package_id_get_Name,
+    package_id_get_Version,
+    package_id_get_Architecture,
+    package_id_get_ResourceId,
+    package_id_get_Publisher,
+    package_id_get_PublisherId,
+    package_id_get_FullName,
+    package_id_get_FamilyName,
+};
+#endif
+
 static HRESULT WINAPI package_get_Id( IPackage *iface, IPackageId **value )
 {
+#ifdef __LIBERNT__
+    struct package_id *impl;
+    UINT32 size = 0;
+    BYTE *raw = NULL;
+    const PACKAGE_ID *pid;
+    LONG err;
+    HRESULT hr;
+
+    TRACE( "iface %p, value %p\n", iface, value );
+
+    if (!value) return E_INVALIDARG;
+    *value = NULL;
+
+    err = GetCurrentPackageId( &size, NULL );
+    if (err != ERROR_INSUFFICIENT_BUFFER || size < sizeof(PACKAGE_ID))
+        return HRESULT_FROM_WIN32( err ? err : ERROR_INVALID_DATA );
+
+    raw = calloc( 1, size );
+    if (!raw) return E_OUTOFMEMORY;
+
+    err = GetCurrentPackageId( &size, raw );
+    if (err != ERROR_SUCCESS)
+    {
+        free( raw );
+        return HRESULT_FROM_WIN32( err );
+    }
+
+    impl = calloc( 1, sizeof(*impl) );
+    if (!impl)
+    {
+        free( raw );
+        return E_OUTOFMEMORY;
+    }
+
+    pid = (const PACKAGE_ID *)raw;
+    impl->IPackageId_iface.lpVtbl = &package_id_vtbl;
+    impl->ref = 1;
+    impl->version.Major = pid->version.Major;
+    impl->version.Minor = pid->version.Minor;
+    impl->version.Build = pid->version.Build;
+    impl->version.Revision = pid->version.Revision;
+    impl->architecture = (__x_ABI_CWindows_CSystem_CProcessorArchitecture)pid->processorArchitecture;
+
+    hr = create_hstring_opt( pid->name, &impl->name );
+    if (SUCCEEDED(hr)) hr = create_hstring_opt( pid->publisher, &impl->publisher );
+    if (SUCCEEDED(hr)) hr = create_hstring_opt( pid->publisherId, &impl->publisher_id );
+    if (SUCCEEDED(hr)) hr = create_hstring_opt( pid->resourceId, &impl->resource_id );
+    if (SUCCEEDED(hr)) hr = query_appmodel_hstring( GetCurrentPackageFullName, &impl->full_name );
+    if (SUCCEEDED(hr)) hr = query_appmodel_hstring( GetCurrentPackageFamilyName, &impl->family_name );
+
+    free( raw );
+    if (FAILED(hr))
+    {
+        free_package_id( impl );
+        return hr;
+    }
+
+    *value = &impl->IPackageId_iface;
+    return S_OK;
+#else
     FIXME( "iface %p, value %p stub!\n", iface, value );
     return E_NOTIMPL;
+#endif
 }
 
 static HRESULT WINAPI package_get_InstalledLocation( IPackage *iface, IStorageFolder **value )
@@ -471,8 +786,15 @@ static HRESULT WINAPI package_get_InstalledLocation( IPackage *iface, IStorageFo
 
 static HRESULT WINAPI package_get_IsFramework( IPackage *iface, boolean *value )
 {
+#ifdef __LIBERNT__
+    (void)iface;
+    if (!value) return E_INVALIDARG;
+    *value = 0;
+    return S_OK;
+#else
     FIXME( "iface %p, value %p stub!\n", iface, value );
     return E_NOTIMPL;
+#endif
 }
 
 static HRESULT WINAPI package_get_Dependencies( IPackage *iface, IVectorView_Package **value )

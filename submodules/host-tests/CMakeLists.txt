@@ -1001,3 +1001,7 @@ endif()
 if(BUILD_TESTING)
     add_subdirectory(frameworkudk)
 endif()
+
+if(BUILD_TESTING)
+    add_subdirectory(appx)
+endif()
