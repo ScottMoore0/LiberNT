@@ -1,5 +1,7 @@
 set(USER32_API_SOURCE
     misc/dpi.c
+    misc/dpi_modern_core.c
+    misc/dpi_modern.c
     misc/touchprox.c
     windows/pointer.c
     wine/input.c
