@@ -100,3 +100,5 @@ target_compile_definitions(ntfs_name_matcher PRIVATE ${matcher_defines})
 host_c_test(NAME ntfs.file_information SOURCE t_file_information.c COMPONENT ntfs
     SOURCES ${ntfs_volume_sources} ${ntfs_control_sources} ${ntfs_driver}/dismount.c ${ntfs_driver}/ea.c ${ntfs_driver}/flushvolume.c
             ${ntfs_driver}/fsctrl.c $<TARGET_OBJECTS:ntfs_ram_volume> $<TARGET_OBJECTS:ntfs_name_matcher>)
+
+host_c_test(NAME ntfs.allocation_guards SOURCE t_allocation_guards.c COMPONENT ntfs)
