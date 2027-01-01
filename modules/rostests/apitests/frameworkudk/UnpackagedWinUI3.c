@@ -120,8 +120,39 @@ static void TestCoreMessagingAndDComp(void)
         RoUninitialize();
 }
 
+#include "xaml_tree.h"
+
+static void TestXamlVisualTreeAndPri(void)
+{
+    XAML_APP_WINDOW Win;
+    int32_t Root, Header, Body;
+    uint8_t Pri[128];
+    uint32_t SecLen = 0;
+
+    XamlAppWindowInit(&Win, 0, 0, 800, 600, 96U);
+    Root = XamlTreeAddNode(&Win.VisualTree, XAML_NO_NODE, 1, XAML_KIND_STACK_V, 0, 0, NULL);
+    Header = XamlTreeAddNode(&Win.VisualTree, Root, 2, XAML_KIND_LEAF, 800, 48, NULL);
+    Body = XamlTreeAddNode(&Win.VisualTree, Root, 3, XAML_KIND_LEAF, 800, 400, NULL);
+    ok(Root == 0 && Header == 1 && Body == 2, "XAML visual tree nodes created\n");
+    ok(XamlAppWindowMoveAndResize(&Win, 0, 0, 1280, 720) == 1, "AppWindow MoveAndResize\n");
+    ok(Win.VisualTree.Nodes[Body].FinalRect.Y == 48, "StackPanel arranged Body below Header\n");
+    ok(XamlTreeHitTest(&Win.VisualTree, 100, 100) == Body, "XAML hit-test resolved Body\n");
+
+    ZeroMemory(Pri, sizeof(Pri));
+    memcpy(Pri, "mrm_pri2", 8);
+    Pri[12] = 128;
+    Pri[16] = 32;
+    Pri[20] = 64;
+    Pri[24] = 1;
+    memcpy(Pri + 32, "[mrm_res_map2_]", 15);
+    Pri[32 + 28] = 40;
+    ok(XamlAppWindowResolvePriSection(Pri, sizeof(Pri), "[mrm_res_map2_]", &SecLen) == 1 && SecLen == 40U,
+       "Unpackaged mrm_pri2 section lookup succeeded\n");
+}
+
 START_TEST(UnpackagedWinUI3)
 {
     TestDynamicDependencyApis();
     TestCoreMessagingAndDComp();
+    TestXamlVisualTreeAndPri();
 }
