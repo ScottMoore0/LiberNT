@@ -97,7 +97,11 @@ ExFatMountVolume(
                                   &LengthInformation,
                                   &OutputLength);
     if (!NT_SUCCESS(Status) || LengthInformation.Length.QuadPart <= 0)
+    {
+        if (NT_SUCCESS(Status))
+            Status = STATUS_UNRECOGNIZED_VOLUME;
         goto Failure;
+    }
 
     Status = IoCreateDevice(ExFatGlobalData->DriverObject,
                             sizeof(EXFAT_VCB),

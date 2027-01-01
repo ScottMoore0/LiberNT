@@ -10,3 +10,5 @@ host_c_test(NAME exfat.verify_flag SOURCE t_verify_flag.c COMPONENT exfat)
 
 set(FATFS_DIR ${LIBERNT_HOST_SOURCE_ROOT}/sdk/lib/3rdparty/fatfs)
 host_c_test(NAME exfat.block_neighbours SOURCE t_block_neighbours.c COMPONENT exfat SOURCES ${FATFS_DIR}/ff.c ${FATFS_DIR}/ffunicode.c)
+
+host_c_test(NAME exfat.mount_length SOURCE t_mount_length.c COMPONENT exfat)
