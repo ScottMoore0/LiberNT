@@ -12,3 +12,8 @@ host_c_test(NAME frameworkudk.core_text_input SOURCE t_core_text_input.c
                      ${LIBERNT_BINARY_DIR}/sdk/include/psdk
             OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
             LIBS -fsanitize=address,undefined)
+
+host_c_test(NAME frameworkudk.xaml_controls SOURCE t_xaml_controls.c
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/windows.ui.xaml
+            OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
+            LIBS -fsanitize=address,undefined)
