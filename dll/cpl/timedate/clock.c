@@ -268,6 +268,15 @@ ClockWndProc(HWND hwnd,
             }
             break;
 
+        case CLM_SETTIME:
+            if (lParam)
+            {
+                pClockData->stCurrent = *(const SYSTEMTIME *)lParam;
+                pClockData->stPrevious = pClockData->stCurrent;
+                InvalidateRect(hwnd, NULL, FALSE);
+            }
+            break;
+
         default:
             DefWindowProcW(hwnd,
                            uMsg,
