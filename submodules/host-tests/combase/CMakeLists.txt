@@ -26,3 +26,14 @@ host_c_test(NAME combase.schannel_pkginfo SOURCE t_schannel_pkginfo.c
                      ${LIBERNT_BINARY_DIR}/sdk/include/wine
             OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
             LIBS -fsanitize=address,undefined)
+
+host_c_test(NAME combase.ro_activation SOURCE t_ro_activation.c SOURCES ../shelllink/guids.c
+            DEFINES __WINESRC__ _WINSOCK2API_ _WINSOCKAPI_ _ROAPI_
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/combase
+                     ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include/winrt
+                     ${LIBERNT_BINARY_DIR}/dll/win32/combase
+                     ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include/wine
+                     ${LIBERNT_BINARY_DIR}/sdk/include/wine
+                     ${LIBERNT_BINARY_DIR}/sdk/include
+            OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
+            LIBS -fsanitize=address,undefined)

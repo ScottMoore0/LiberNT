@@ -181,6 +181,10 @@ void WINAPI RoUninitialize(void)
     CoUninitialize();
 }
 
+#ifdef __LIBERNT__
+static BOOL lookup_registered_activation_factory(HSTRING classid, PFNGETACTIVATIONFACTORY *callback);
+#endif
+
 /***********************************************************************
  *      RoGetActivationFactory (combase.@)
  */
@@ -193,6 +197,7 @@ HRESULT WINAPI DECLSPEC_HOTPATCH RoGetActivationFactory(HSTRING classid, REFIID 
     HRESULT hr;
 #ifdef __LIBERNT__
     BOOL tracked = FALSE;
+    UINT32 class_len = 0;
 #endif
 
     TRACE("(%s, %s, %p)\n", debugstr_hstring(classid), debugstr_guid(iid), class_factory);
@@ -202,8 +207,29 @@ HRESULT WINAPI DECLSPEC_HOTPATCH RoGetActivationFactory(HSTRING classid, REFIID 
 
     *class_factory = NULL;
 
+#ifdef __LIBERNT__
+    if (!classid || !WindowsGetStringRawBuffer(classid, &class_len) || !class_len)
+        return E_INVALIDARG;
+#endif
+
     if (FAILED(hr = ensure_mta()))
         return hr;
+
+#ifdef __LIBERNT__
+    if (lookup_registered_activation_factory(classid, &pDllGetActivationFactory))
+    {
+        factory = NULL;
+        hr = pDllGetActivationFactory(classid, &factory);
+        if (SUCCEEDED(hr))
+        {
+            if (!factory)
+                return E_UNEXPECTED;
+            hr = IActivationFactory_QueryInterface(factory, iid, class_factory);
+            IActivationFactory_Release(factory);
+        }
+        return hr;
+    }
+#endif
 
     hr = get_library_for_classid(WindowsGetStringRawBuffer(classid, NULL), &library);
     if (FAILED(hr))
@@ -287,6 +313,14 @@ HRESULT WINAPI RoActivateInstance(HSTRING classid, IInspectable **instance)
     HRESULT hr;
 
     FIXME("(%p, %p): semi-stub\n", classid, instance);
+
+#ifdef __LIBERNT__
+    if (!instance)
+        return E_INVALIDARG;
+    *instance = NULL;
+    if (!classid || WindowsIsStringEmpty(classid))
+        return E_INVALIDARG;
+#endif
 
     hr = RoGetActivationFactory(classid, &IID_IActivationFactory, (void **)&factory);
     if (SUCCEEDED(hr))
@@ -566,6 +600,35 @@ static CRITICAL_SECTION_DEBUG activation_factory_cs_debug =
       0, 0, { (DWORD_PTR)(__FILE__ ": activation_factory_cs") }
 };
 static CRITICAL_SECTION activation_factory_cs = { &activation_factory_cs_debug, -1, 0, 0, 0, 0 };
+
+static BOOL lookup_registered_activation_factory(HSTRING classid, PFNGETACTIVATIONFACTORY *callback)
+{
+    struct activation_factory_registration *registration;
+    const WCHAR *target;
+    UINT32 target_len = 0, i;
+
+    target = WindowsGetStringRawBuffer(classid, &target_len);
+    if (!target || !target_len)
+        return FALSE;
+
+    EnterCriticalSection(&activation_factory_cs);
+    LIST_FOR_EACH_ENTRY(registration, &activation_factory_registrations, struct activation_factory_registration, entry)
+    {
+        for (i = 0; i < registration->count; i++)
+        {
+            UINT32 len = 0;
+            const WCHAR *name = WindowsGetStringRawBuffer(registration->classes[i], &len);
+            if (len == target_len && name && !memcmp(name, target, target_len * sizeof(WCHAR)))
+            {
+                *callback = registration->callbacks[i];
+                LeaveCriticalSection(&activation_factory_cs);
+                return TRUE;
+            }
+        }
+    }
+    LeaveCriticalSection(&activation_factory_cs);
+    return FALSE;
+}
 
 void apartment_notify_shutdown(struct apartment *apt)
 {
