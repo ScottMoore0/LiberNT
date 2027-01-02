@@ -4,6 +4,7 @@
 # COPYRIGHT:   Copyright 2026 LiberNT
 
 host_c_test(NAME bcrypt.aes_gcm SOURCE t_aes_gcm.c
+host_c_test(NAME bcrypt.pkcs7_padding SOURCE t_pkcs7_padding.c
             INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/bcrypt
                      ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include/wine
                      ${LIBERNT_HOST_SOURCE_ROOT}/sdk/lib/3rdparty/symcrypt/inc

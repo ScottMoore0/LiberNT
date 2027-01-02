@@ -1926,6 +1926,18 @@ static NTSTATUS encrypt_legacy( struct key *key, const UCHAR *input, ULONG input
     return STATUS_SUCCESS;
 }
 
+static BOOL validate_pkcs7_padding( const UCHAR *buf, ULONG block_size )
+{
+    UCHAR pad = buf[block_size - 1];
+    UCHAR diff = 0;
+    ULONG i;
+
+    if (!pad || pad > block_size) return FALSE;
+    for (i = block_size - pad; i < block_size; i++)
+        diff |= buf[i] ^ pad;
+    return diff == 0;
+}
+
 static NTSTATUS decrypt_legacy( struct key *key, const UCHAR *input, ULONG input_len, UCHAR *iv, ULONG iv_len,
                                 UCHAR *output, ULONG output_len, ULONG *ret_len, ULONG flags )
 {
@@ -1979,13 +1991,13 @@ static NTSTATUS decrypt_legacy( struct key *key, const UCHAR *input, ULONG input
         else
             SymCryptCbcDecrypt( cipher, expanded, key->s.vector, in, buf, block_size );
 
-        if (buf[block_size - 1] && buf[block_size - 1] <= block_size)
+        if (validate_pkcs7_padding( buf, block_size ))
         {
             *ret_len -= buf[block_size - 1];
             if (output_len < *ret_len) status = STATUS_BUFFER_TOO_SMALL;
             else memcpy( out, buf, block_size - buf[block_size - 1] );
         }
-        else status = STATUS_UNSUCCESSFUL;
+        else status = STATUS_DATA_ERROR;
     }
     if (key->s.mode != CHAIN_MODE_ECB && iv) memcpy( iv, key->s.vector, block_size );
     LeaveCriticalSection( &key->s.cs );
@@ -2142,6 +2154,15 @@ static NTSTATUS decrypt_aes_ecb( const struct key *key, const UCHAR *input, ULON
     {
         SymCryptEcbDecrypt( SymCryptAesBlockCipher, &key->s.aes.handle, input + offset, buf, block_size );
 
+#ifdef __LIBERNT__
+        if (validate_pkcs7_padding( buf, block_size ))
+        {
+            *ret_len -= buf[block_size - 1];
+            if (output_len < *ret_len) status = STATUS_BUFFER_TOO_SMALL;
+            else memcpy( output + offset, buf, block_size - buf[block_size - 1] );
+        }
+        else status = STATUS_DATA_ERROR;
+#else
         if (buf[block_size - 1] <= block_size)
         {
             *ret_len -= buf[block_size - 1];
@@ -2149,6 +2170,7 @@ static NTSTATUS decrypt_aes_ecb( const struct key *key, const UCHAR *input, ULON
             else memcpy( output + offset, buf, block_size - buf[block_size - 1] );
         }
         else status = STATUS_UNSUCCESSFUL; /* FIXME: invalid padding */
+#endif
     }
 
     return status;
@@ -2241,6 +2263,15 @@ static NTSTATUS decrypt_aes_vector( struct key *key, const UCHAR *input, ULONG i
         else
             SymCryptCbcDecrypt( SymCryptAesBlockCipher, &key->s.aes.handle, key->s.vector, in, buf, block_size );
 
+#ifdef __LIBERNT__
+        if (validate_pkcs7_padding( buf, block_size ))
+        {
+            *ret_len -= buf[block_size - 1];
+            if (output_len < *ret_len) status = STATUS_BUFFER_TOO_SMALL;
+            else memcpy( out, buf, block_size - buf[block_size - 1] );
+        }
+        else status = STATUS_DATA_ERROR;
+#else
         if (buf[block_size - 1] <= block_size)
         {
             *ret_len -= buf[block_size - 1];
@@ -2248,6 +2279,7 @@ static NTSTATUS decrypt_aes_vector( struct key *key, const UCHAR *input, ULONG i
             else memcpy( out, buf, block_size - buf[block_size - 1] );
         }
         else status = STATUS_UNSUCCESSFUL; /* FIXME: invalid padding */
+#endif
     }
 
     if (iv) memcpy( iv, key->s.vector, block_size );
