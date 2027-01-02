@@ -863,9 +863,29 @@ static BOOL fallback_mapping_matches_locale(const struct fallback_mapping *mappi
 }
 
 /* The first mapping that was added for the character and the locale is used, a neutral mapping covers every locale. */
+#ifdef __LIBERNT__
+static const struct fallback_mapping * find_fallback_mapping_from(const struct fallback_data *fallback,
+        const struct fallback_locale *locale, UINT32 ch, size_t start)
+{
+    size_t i;
+
+    for (i = start; i < fallback->count; ++i)
+    {
+        const struct fallback_mapping *mapping = &fallback->mappings[i];
+        if (fallback_mapping_contains_character(mapping, ch) && fallback_mapping_matches_locale(mapping, locale))
+            return mapping;
+    }
+
+    return NULL;
+}
+#endif
+
 static const struct fallback_mapping * find_fallback_mapping(const struct fallback_data *fallback,
         const struct fallback_locale *locale, UINT32 ch)
 {
+#ifdef __LIBERNT__
+    return find_fallback_mapping_from(fallback, locale, ch, 0);
+#else
     size_t i;
 
     for (i = 0; i < fallback->count; ++i)
@@ -876,6 +896,7 @@ static const struct fallback_mapping * find_fallback_mapping(const struct fallba
     }
 
     return NULL;
+#endif
 }
 
 struct dwrite_numbersubstitution
@@ -2882,10 +2903,37 @@ static void fallback_locale_init(struct fallback_locale *locale, const WCHAR *na
         locale->script = NULL;
 }
 
+#ifdef __LIBERNT__
+static HRESULT fallback_get_mapping_span_from(const struct fallback_data *data, const struct fallback_locale *locale,
+        IDWriteTextAnalysisSource *source, UINT32 position, UINT32 length, size_t start,
+        const struct fallback_mapping **ret_mapping, UINT32 *mapped)
+{
+    const struct fallback_mapping *mapping;
+    struct text_source_context context;
+    HRESULT hr;
+
+    if (FAILED(hr = text_source_context_init(&context, source, position, length))) return hr;
+
+    text_source_get_next_u32_char(&context);
+    mapping = find_fallback_mapping_from(data, locale, context.ch, start);
+    *mapped = text_source_get_char_length(&context);
+    while (!text_source_get_next_u32_char(&context))
+    {
+        if (!fallback_is_uvs(&context) && find_fallback_mapping_from(data, locale, context.ch, start) != mapping) break;
+        *mapped += text_source_get_char_length(&context);
+    }
+    *ret_mapping = mapping;
+    return S_OK;
+}
+#endif
+
 static HRESULT fallback_get_mapping_span(const struct fallback_data *data, const struct fallback_locale *locale,
         IDWriteTextAnalysisSource *source, UINT32 position, UINT32 length,
         const struct fallback_mapping **ret_mapping, UINT32 *mapped)
 {
+#ifdef __LIBERNT__
+    return fallback_get_mapping_span_from(data, locale, source, position, length, 0, ret_mapping, mapped);
+#else
     const struct fallback_mapping *mapping;
     struct text_source_context context;
     HRESULT hr;
@@ -2902,6 +2950,7 @@ static HRESULT fallback_get_mapping_span(const struct fallback_data *data, const
     }
     *ret_mapping = mapping;
     return S_OK;
+#endif
 }
 
 static HRESULT fallback_map_characters(const struct dwrite_fontfallback *fallback, IDWriteTextAnalysisSource *source,
@@ -2980,7 +3029,66 @@ static HRESULT fallback_map_characters(const struct dwrite_fontfallback *fallbac
 
 #ifdef __LIBERNT__
     if (!unmapped) unmapped = mapped;
-#endif
+    while (mapping)
+    {
+        size_t next_index = (size_t)(mapping - data->mappings) + 1;
+
+        /* Go through families in the mapping, use first family that supports some of the input. */
+        for (i = 0; i < mapping->families_count; ++i)
+        {
+            if (SUCCEEDED(create_matching_font(mapping->collection ? mapping->collection : fallback->systemcollection,
+                    mapping->families[i], weight, style, stretch, &IID_IDWriteFont3, (void **)&font)))
+            {
+                if (!(*ret_length = fallback_font_get_supported_length(font, source, position, mapped)))
+                {
+                    UINT32 count = fallback_font_get_unsupported_length(font, source, position, unmapped);
+
+                    if (count && count < unmapped)
+                    {
+                        unmapped = count;
+                        if (data != &system_fallback) mapped = count;
+                    }
+                    IDWriteFont3_Release(font);
+                    continue;
+                }
+
+                if (*ret_length < cluster_end)
+                {
+                    if (!partial_font)
+                    {
+                        partial_font = font;
+                        partial_length = *ret_length;
+                    }
+                    else
+                        IDWriteFont3_Release(font);
+                    continue;
+                }
+                if (partial_font)
+                    IDWriteFont3_Release(partial_font);
+
+                *ret_font = (IDWriteFont *)font;
+                *scale = mapping->scale;
+
+                return S_OK;
+            }
+        }
+
+        if (partial_font)
+        {
+            *ret_font = (IDWriteFont *)partial_font;
+            *ret_length = partial_length;
+            *scale = mapping->scale;
+            return S_OK;
+        }
+
+        cluster_end = 0;
+        if (FAILED(hr = fallback_get_mapping_span_from(data, &locale, source, position, unmapped,
+                next_index, &mapping, &mapped)))
+            return hr;
+        if (mapping && mapped < unmapped)
+            unmapped = mapped;
+    }
+#else
     /* Go through families in the mapping, use first family that supports some of the input. */
     for (i = 0; i < mapping->families_count; ++i)
     {
@@ -2989,49 +3097,15 @@ static HRESULT fallback_map_characters(const struct dwrite_fontfallback *fallbac
         {
             if (!(*ret_length = fallback_font_get_supported_length(font, source, position, mapped)))
             {
-#ifdef __LIBERNT__
-                UINT32 count = fallback_font_get_unsupported_length(font, source, position, unmapped);
-
-                if (count && count < unmapped)
-                {
-                    unmapped = count;
-                    if (data != &system_fallback) mapped = count;
-                }
-#endif
                 IDWriteFont3_Release(font);
                 continue;
             }
-
-#ifdef __LIBERNT__
-            if (*ret_length < cluster_end)
-            {
-                if (!partial_font)
-                {
-                    partial_font = font;
-                    partial_length = *ret_length;
-                }
-                else
-                    IDWriteFont3_Release(font);
-                continue;
-            }
-            if (partial_font)
-                IDWriteFont3_Release(partial_font);
-#endif
 
             *ret_font = (IDWriteFont *)font;
             *scale = mapping->scale;
 
             return S_OK;
         }
-    }
-
-#ifdef __LIBERNT__
-    if (partial_font)
-    {
-        *ret_font = (IDWriteFont *)partial_font;
-        *ret_length = partial_length;
-        *scale = mapping->scale;
-        return S_OK;
     }
 #endif
 
@@ -3230,6 +3304,30 @@ static HRESULT WINAPI fontfallback1_MapCharacters(IDWriteFontFallback1 *iface, I
     if (FAILED(hr = fallback_get_mapping_span(data, &locale, source, position, length, &mapping, &span)))
         return hr;
     unmapped = span;
+#ifdef __LIBERNT__
+    while (mapping)
+    {
+        size_t next_index = (size_t)(mapping - data->mappings) + 1;
+
+        collection = mapping->collection ? mapping->collection : fallback->systemcollection;
+        for (i = 0; i < mapping->families_count; ++i)
+        {
+            *ret_fontface = fallback_match_axis_font(collection, mapping->families[i], &request, span,
+                    mapped_length, &unmapped);
+            if (*ret_fontface)
+            {
+                *scale = mapping->scale;
+                return S_OK;
+            }
+        }
+
+        if (FAILED(hr = fallback_get_mapping_span_from(data, &locale, source, position, unmapped,
+                next_index, &mapping, &span)))
+            return hr;
+        if (mapping && span < unmapped)
+            unmapped = span;
+    }
+#else
     if (mapping)
     {
         collection = mapping->collection ? mapping->collection : fallback->systemcollection;
@@ -3244,6 +3342,7 @@ static HRESULT WINAPI fontfallback1_MapCharacters(IDWriteFontFallback1 *iface, I
             }
         }
     }
+#endif
     *mapped_length = unmapped;
     return S_OK;
 }
@@ -3357,7 +3456,10 @@ static HRESULT WINAPI fontfallbackbuilder_AddMapping(IDWriteFontFallbackBuilder 
 {
     struct dwrite_fontfallback_builder *builder = impl_from_IDWriteFontFallbackBuilder(iface);
     struct fallback_mapping *mapping;
-    unsigned int i, j, m, count;
+    unsigned int i, count;
+#ifndef __LIBERNT__
+    unsigned int j, m;
+#endif
 
     TRACE("%p, %p, %u, %p, %u, %p, %s, %s, %f.\n", iface, ranges, ranges_count, families, families_count,
             collection, debugstr_w(locale_name), debugstr_w(base_family), scale);
@@ -3405,14 +3507,11 @@ static HRESULT WINAPI fontfallbackbuilder_AddMapping(IDWriteFontFallbackBuilder 
     mapping->scale = scale;
     if (locale_name && *locale_name && !(mapping->locale = wcsdup(locale_name))) goto failed;
 
-    /* Mappings with explicit collections take priority, for that reduce existing mappings ranges
-       by newly added ranges. */
-
     mapping->collection = collection;
     if (mapping->collection)
     {
         IDWriteFontCollection_AddRef(mapping->collection);
-
+#ifndef __LIBERNT__
         for (m = 0; m < builder->data.count; ++m)
         {
             struct fallback_mapping *c = &builder->data.mappings[m];
@@ -3441,6 +3540,7 @@ static HRESULT WINAPI fontfallbackbuilder_AddMapping(IDWriteFontFallbackBuilder 
                 }
             }
         }
+#endif
     }
 
     builder->data.count++;
