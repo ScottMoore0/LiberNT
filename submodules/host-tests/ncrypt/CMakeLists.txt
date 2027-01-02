@@ -8,3 +8,6 @@ host_c_test(NAME ncrypt.key_enumeration SOURCE t_key_enumeration.c
 
 host_c_test(NAME ncrypt.tpm2_ksp SOURCE t_tpm2_ksp.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/ncrypt)
+
+host_c_test(NAME ncrypt.tpm2_policy_fido2 SOURCE t_tpm2_policy_fido2.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT} ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/ncrypt)
