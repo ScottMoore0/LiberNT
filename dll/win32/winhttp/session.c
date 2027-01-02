@@ -202,6 +202,16 @@ static BOOL session_set_option( struct object_header *hdr, DWORD option, void *b
             SetLastError( ERROR_INSUFFICIENT_BUFFER );
             return FALSE;
         }
+#ifdef __LIBERNT__
+        if (*(DWORD *)buffer & ~(WINHTTP_FLAG_SECURE_PROTOCOL_ALL |
+                                 WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_1 |
+                                 WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 |
+                                 WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3))
+        {
+            SetLastError( ERROR_INVALID_PARAMETER );
+            return FALSE;
+        }
+#endif
         EnterCriticalSection( &session->cs );
         session->secure_protocols = *(DWORD *)buffer;
         LeaveCriticalSection( &session->cs );
@@ -343,6 +353,9 @@ static BOOL session_set_option( struct object_header *hdr, DWORD option, void *b
         if (decompression & ~WINHTTP_DECOMPRESSION_FLAG_ALL)
         {
             FIXME( "unknown compression types %lx\n", decompression );
+#ifdef __LIBERNT__
+            SetLastError( ERROR_INVALID_PARAMETER );
+#endif
             return FALSE;
         }
         TRACE( "decompression %#lx\n", decompression );
@@ -355,6 +368,13 @@ static BOOL session_set_option( struct object_header *hdr, DWORD option, void *b
             SetLastError( ERROR_INSUFFICIENT_BUFFER );
             return FALSE;
         }
+#ifdef __LIBERNT__
+        if (*(DWORD *)buffer & ~WINHTTP_PROTOCOL_MASK)
+        {
+            SetLastError( ERROR_INVALID_PARAMETER );
+            return FALSE;
+        }
+#endif
         FIXME( "WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL: %lx\n", *(DWORD *)buffer );
         return TRUE;
 
@@ -1468,6 +1488,13 @@ static BOOL request_set_option( struct object_header *hdr, DWORD option, void *b
             SetLastError( ERROR_INVALID_PARAMETER );
             return FALSE;
         }
+#ifdef __LIBERNT__
+        if (*(DWORD *)buffer & ~WINHTTP_PROTOCOL_MASK)
+        {
+            SetLastError( ERROR_INVALID_PARAMETER );
+            return FALSE;
+        }
+#endif
         FIXME( "WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL %#lx\n", *(DWORD *)buffer );
         return TRUE;
 
@@ -1513,6 +1540,9 @@ static BOOL request_set_option( struct object_header *hdr, DWORD option, void *b
         if (decompression & ~WINHTTP_DECOMPRESSION_FLAG_ALL)
         {
             FIXME( "unknown compression types %lx\n", decompression );
+#ifdef __LIBERNT__
+            SetLastError( ERROR_INVALID_PARAMETER );
+#endif
             return FALSE;
         }
         TRACE( "decompression %#lx\n", decompression );
