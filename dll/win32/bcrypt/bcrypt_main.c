@@ -1400,6 +1400,9 @@ NTSTATUS WINAPI BCryptSetProperty( BCRYPT_HANDLE handle, const WCHAR *prop, UCHA
 
     if (!handle) return STATUS_INVALID_HANDLE;
     if (is_alg_pseudo_handle( handle )) return STATUS_ACCESS_DENIED;
+#ifdef __LIBERNT__
+    if (flags || !prop || !value) return STATUS_INVALID_PARAMETER;
+#endif
 
     switch (object->magic)
     {
@@ -4696,7 +4699,12 @@ NTSTATUS WINAPI BCryptDeriveKeyPBKDF2( BCRYPT_ALG_HANDLE handle, UCHAR *pwd, ULO
            wine_dbgstr_longlong(iterations), key, key_len, flags );
 
     if (!alg || !(alg->flags & BCRYPT_ALG_HANDLE_HMAC_FLAG)) return STATUS_INVALID_HANDLE;
+#ifdef __LIBERNT__
+    if (flags || !iterations || !key || !key_len || (!pwd && pwd_len) || (!salt && salt_len))
+        return STATUS_INVALID_PARAMETER;
+#else
     if (!iterations) return STATUS_INVALID_PARAMETER;
+#endif
 
     if (!(mac = get_mac_from_alg( alg->id ))) return STATUS_NOT_SUPPORTED;
 
