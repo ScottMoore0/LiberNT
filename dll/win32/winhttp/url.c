@@ -274,6 +274,96 @@ BOOL WINAPI WinHttpCrackUrl( const WCHAR *url, DWORD len, DWORD flags, URL_COMPO
     extra.str = &uc->lpszExtraInfo;
     extra.len = &uc->dwExtraInfoLength;
 
+#ifdef __LIBERNT__
+    {
+        WCHAR *end = (WCHAR *)url + len;
+        WCHAR *auth_end = p;
+
+        while (auth_end < end && *auth_end != '/' && *auth_end != '?' && *auth_end != '#')
+            auth_end++;
+
+        if (p < auth_end && *p == '[')
+        {
+            WCHAR *closing = wmemchr( p + 1, ']', auth_end - (p + 1) );
+            if (!closing)
+            {
+                err = ERROR_WINHTTP_INVALID_URL;
+                goto exit;
+            }
+            if (closing + 1 < auth_end)
+            {
+                if (closing[1] != ':')
+                {
+                    err = ERROR_WINHTTP_INVALID_URL;
+                    goto exit;
+                }
+                r = closing + 1;
+            }
+            else
+            {
+                r = NULL;
+            }
+        }
+        else
+        {
+            r = wmemchr( p, ':', auth_end - p );
+        }
+
+        if (r)
+        {
+            if ((err = set_component( &hostname, p, r - p, flags, &overflow ))) goto exit;
+            r++;
+            if (!(auth_end - r))
+            {
+                if (scheme_number == INTERNET_SCHEME_HTTP) uc->nPort = INTERNET_DEFAULT_HTTP_PORT;
+                else if (scheme_number == INTERNET_SCHEME_HTTPS) uc->nPort = INTERNET_DEFAULT_HTTPS_PORT;
+            }
+            else if ((err = parse_port( r, auth_end - r, &uc->nPort ))) goto exit;
+        }
+        else
+        {
+            if ((err = set_component( &hostname, p, auth_end - p, flags, &overflow ))) goto exit;
+            if (scheme_number == INTERNET_SCHEME_HTTP) uc->nPort = INTERNET_DEFAULT_HTTP_PORT;
+            else if (scheme_number == INTERNET_SCHEME_HTTPS) uc->nPort = INTERNET_DEFAULT_HTTPS_PORT;
+        }
+
+        if (auth_end < end && *auth_end == '/')
+        {
+            WCHAR *extra_start = auth_end;
+            while (extra_start < end && *extra_start != '?' && *extra_start != '#')
+                extra_start++;
+
+            if (extra_start < end)
+            {
+                if (*extra.len)
+                {
+                    if ((err = set_component( &path, auth_end, extra_start - auth_end, flags, &overflow ))) goto exit;
+                    if ((err = set_component( &extra, extra_start, end - extra_start, flags, &overflow ))) goto exit;
+                }
+                else if ((err = set_component( &path, auth_end, end - auth_end, flags, &overflow ))) goto exit;
+            }
+            else
+            {
+                if ((err = set_component( &path, auth_end, end - auth_end, flags, &overflow ))) goto exit;
+                if ((err = set_component( &extra, end, 0, flags, &overflow ))) goto exit;
+            }
+        }
+        else if (auth_end < end)
+        {
+            if (*extra.len)
+            {
+                if ((err = set_component( &path, auth_end, 0, flags, &overflow ))) goto exit;
+                if ((err = set_component( &extra, auth_end, end - auth_end, flags, &overflow ))) goto exit;
+            }
+            else if ((err = set_component( &path, auth_end, end - auth_end, flags, &overflow ))) goto exit;
+        }
+        else
+        {
+            if ((err = set_component( &path, end, 0, flags, &overflow ))) goto exit;
+            if ((err = set_component( &extra, end, 0, flags, &overflow ))) goto exit;
+        }
+    }
+#else
     if ((q = wmemchr( p, '/', len - (p - url) )))
     {
         if ((r = wmemchr( p, ':', q - p )))
@@ -331,6 +421,7 @@ BOOL WINAPI WinHttpCrackUrl( const WCHAR *url, DWORD len, DWORD flags, URL_COMPO
         if ((err = set_component( &path, (WCHAR *)url + len, 0, flags, &overflow ))) goto exit;
         if ((err = set_component( &extra, (WCHAR *)url + len, 0, flags, &overflow ))) goto exit;
     }
+#endif
 
     TRACE("scheme(%s) host(%s) port(%d) path(%s) extra(%s)\n", debugstr_wn(*scheme.str, *scheme.len),
           debugstr_wn(*hostname.str, *hostname.len ), uc->nPort, debugstr_wn(*path.str, *path.len),
@@ -349,9 +440,15 @@ exit:
 
 static INTERNET_SCHEME get_scheme( const WCHAR *scheme, DWORD len )
 {
+#ifdef __LIBERNT__
+    if (len == 4 && !wcsnicmp( scheme, L"http", 4 )) return INTERNET_SCHEME_HTTP;
+    if (len == 5 && !wcsnicmp( scheme, L"https", 5 )) return INTERNET_SCHEME_HTTPS;
+    return 0;
+#else
     if (!wcsncmp( scheme, L"http", len )) return INTERNET_SCHEME_HTTP;
     if (!wcsncmp( scheme, L"https", len )) return INTERNET_SCHEME_HTTPS;
     return 0;
+#endif
 }
 
 static const WCHAR *get_scheme_string( INTERNET_SCHEME scheme )
@@ -373,10 +470,20 @@ static DWORD get_comp_length( DWORD len, DWORD flags, WCHAR *comp )
     DWORD ret;
     unsigned int i;
 
+#ifdef __LIBERNT__
+    {
+        DWORD comp_len = len ? len : lstrlenW( comp );
+        ret = comp_len;
+        if (!(flags & ICU_ESCAPE)) return ret;
+        for (i = 0; i < comp_len; i++) if (need_escape( comp[i] )) ret += 2;
+        return ret;
+    }
+#else
     ret = len ? len : lstrlenW( comp );
     if (!(flags & ICU_ESCAPE)) return ret;
     for (i = 0; i < len; i++) if (need_escape( comp[i] )) ret += 2;
     return ret;
+#endif
 }
 
 static BOOL get_url_length( URL_COMPONENTS *uc, DWORD flags, DWORD *len )
@@ -452,7 +559,11 @@ BOOL WINAPI WinHttpCreateUrl( URL_COMPONENTS *uc, DWORD flags, WCHAR *url, DWORD
 
     if (!get_url_length( uc, flags, &len )) return FALSE;
 
+#ifdef __LIBERNT__
+    if (*required <= len)
+#else
     if (*required < len)
+#endif
     {
         *required = len + 1;
         SetLastError( ERROR_INSUFFICIENT_BUFFER );
