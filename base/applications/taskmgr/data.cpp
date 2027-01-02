@@ -7,6 +7,7 @@
  */
 
 #include "app.h"
+#include "proc_telemetry.h"
 
 #include <initguid.h>
 #include <acpiioct.h>
@@ -123,6 +124,7 @@ static LONGLONG s_prevIdle, s_prevKernel, s_prevUser;
 static LONGLONG s_prevCpuIdle[64], s_prevCpuKernel[64], s_prevCpuUser[64];
 static ULONGLONG s_prevIoRead, s_prevIoWrite;
 static BOOL s_first = TRUE;
+static TM_PROC_TELEMETRY_TABLE s_procTelemetry;
 
 struct DiskSampler
 {
@@ -2752,6 +2754,7 @@ void Init(void)
     if (!g.cpuName[0])
         StringCchCopyW(g.cpuName, _countof(g.cpuName), L"Processor");
 
+    TmTelemetryInit(&s_procTelemetry);
     GpuInit();
 }
 
@@ -3547,7 +3550,13 @@ void Tick(void)
 
     if (NT_SUCCESS(st))
     {
+        FILETIME nowFt;
+        ULARGE_INTEGER nowUi;
         PUCHAR ptr = s_procBuf;
+        GetSystemTimeAsFileTime(&nowFt);
+        nowUi.LowPart = nowFt.dwLowDateTime;
+        nowUi.HighPart = nowFt.dwHighDateTime;
+        TmTelemetryBeginPass(&s_procTelemetry);
         for (;;)
         {
             PSYSTEM_PROCESS_INFORMATION spi = (PSYSTEM_PROCESS_INFORMATION)ptr;
@@ -3587,11 +3596,24 @@ void Tick(void)
             /* deltas */
             const PrevProc* pv = FindPrev(p->pid, p->createTime);
             LONGLONG cpuDelta;
+            {
+                TM_PROC_RAW_SAMPLE telSample;
+                TM_PROC_RATES telRates;
+                ZeroMemory(&telSample, sizeof(telSample));
+                ZeroMemory(&telRates, sizeof(telRates));
+                telSample.Pid = p->pid;
+                telSample.CreateTime100ns = (uint64_t)p->createTime;
+                telSample.DiskReadBytes = (uint64_t)spi->ReadTransferCount.QuadPart;
+                telSample.DiskWriteBytes = (uint64_t)spi->WriteTransferCount.QuadPart;
+                telSample.NetRecvBytes = (uint64_t)spi->OtherTransferCount.QuadPart;
+                if (TmTelemetryUpdateProcess(&s_procTelemetry, &telSample, nowUi.QuadPart, &telRates))
+                    p->diskBps = (double)telRates.DiskBytesPerSec;
+            }
             if (pv)
             {
                 cpuDelta = p->cpu100ns - pv->cpu100ns;
-                p->diskBps = (double)(LONGLONG)(p->ioBytes - pv->ioBytes) / dt;
-                if (p->diskBps < 0) p->diskBps = 0;
+                if (p->diskBps == 0 && p->ioBytes > pv->ioBytes && dt > 0)
+                    p->diskBps = (double)(p->ioBytes - pv->ioBytes) / dt;
             }
             else
             {
@@ -3672,6 +3694,7 @@ void Tick(void)
             if (!spi->NextEntryOffset) break;
             ptr += spi->NextEntryOffset;
         }
+        TmTelemetrySweepStale(&s_procTelemetry);
     }
 
     /* resolve a few extras per tick (icons, users, descriptions) */
