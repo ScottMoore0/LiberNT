@@ -244,6 +244,7 @@ list(APPEND SOURCE
     JapaneseCalendar.c
     JobObject.c
     JobObjectUI.c
+    JobObjectCpuRate.c
     KernelBaseRegistry.c
     KernelBaseUrl.c
     KnownDlls.c

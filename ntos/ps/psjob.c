@@ -462,6 +462,12 @@ PspDeleteJob(
         Job->CompletionPort = NULL;
     }
 
+    if (Job->CpuRateControl != NULL)
+    {
+        ExFreePoolWithTag(Job->CpuRateControl, TAG_EJOB);
+        Job->CpuRateControl = NULL;
+    }
+
     PspRundownPropertySet(&Job->PropertySet);
     ExDeleteResourceLite(&Job->JobLock);
 
@@ -1534,6 +1540,123 @@ PspCopyJobInformation(
     return Status;
 }
 
+static
+NTSTATUS
+PspValidateJobCpuRateControl(
+    _In_ const PSP_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION *Info)
+{
+    ULONG Flags = Info->ControlFlags;
+
+    if ((Flags & ~PSP_JOB_CPU_RATE_CONTROL_VALID_FLAGS) != 0)
+        return STATUS_INVALID_PARAMETER;
+
+    if ((Flags & PSP_JOB_CPU_RATE_CONTROL_ENABLE) == 0)
+        return (Flags == 0) ? STATUS_SUCCESS : STATUS_INVALID_PARAMETER;
+
+    if ((Flags & PSP_JOB_CPU_RATE_CONTROL_MIN_MAX_RATE) != 0)
+    {
+        if ((Flags & (PSP_JOB_CPU_RATE_CONTROL_WEIGHT_BASED |
+                      PSP_JOB_CPU_RATE_CONTROL_HARD_CAP)) != 0)
+        {
+            return STATUS_INVALID_PARAMETER;
+        }
+
+        if (Info->MinRate < 1 ||
+            Info->MaxRate > 10000 ||
+            Info->MinRate >
+            Info->MaxRate)
+        {
+            return STATUS_INVALID_PARAMETER;
+        }
+
+        return STATUS_SUCCESS;
+    }
+
+    if ((Flags & PSP_JOB_CPU_RATE_CONTROL_WEIGHT_BASED) != 0)
+    {
+        if (Info->Weight < 1 || Info->Weight > 9)
+            return STATUS_INVALID_PARAMETER;
+
+        return STATUS_SUCCESS;
+    }
+
+    if (Info->CpuRate < 1 || Info->CpuRate > 10000)
+        return STATUS_INVALID_PARAMETER;
+
+    return STATUS_SUCCESS;
+}
+
+static
+VOID
+PspQueryJobCpuRateControlLocked(
+    _In_ PEJOB Job,
+    _Out_ PPSP_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION Info)
+{
+    PAGED_CODE();
+    ASSERT(ExIsResourceAcquiredSharedLite(&Job->JobLock));
+
+    RtlZeroMemory(Info, sizeof(*Info));
+    if (Job->CpuRateControl != NULL)
+    {
+        Info->ControlFlags = Job->CpuRateControl->ControlFlags;
+        Info->CpuRate = Job->CpuRateControl->Value;
+    }
+}
+
+static
+NTSTATUS
+PspSetJobCpuRateControl(
+    _Inout_ PEJOB Job,
+    _In_ const PSP_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION *Info)
+{
+    PJOB_CPU_RATE_CONTROL NewControl = NULL;
+    PJOB_CPU_RATE_CONTROL OldControl = NULL;
+    NTSTATUS Status;
+
+    PAGED_CODE();
+
+    Status = PspValidateJobCpuRateControl(Info);
+    if (!NT_SUCCESS(Status)) return Status;
+
+    if (Info->ControlFlags != 0)
+    {
+        NewControl = ExAllocatePoolZero(PagedPool, sizeof(*NewControl), TAG_EJOB);
+        if (NewControl == NULL) return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
+    KeEnterCriticalRegion();
+    ExAcquireResourceExclusiveLite(&Job->JobLock, TRUE);
+
+    if (Info->ControlFlags == 0)
+    {
+        OldControl = Job->CpuRateControl;
+        Job->CpuRateControl = NULL;
+        Job->CpuRateControlActive = 0;
+        Job->OwnCpuRateControl = 0;
+    }
+    else
+    {
+        if (Job->CpuRateControl == NULL)
+        {
+            Job->CpuRateControl = NewControl;
+            NewControl = NULL;
+        }
+
+        Job->CpuRateControl->ControlFlags = Info->ControlFlags;
+        Job->CpuRateControl->Value = Info->CpuRate;
+        Job->CpuRateControlActive = 1;
+        Job->OwnCpuRateControl = 1;
+    }
+
+    ExReleaseResourceLite(&Job->JobLock);
+    KeLeaveCriticalRegion();
+
+    if (OldControl != NULL) ExFreePoolWithTag(OldControl, TAG_EJOB);
+    if (NewControl != NULL) ExFreePoolWithTag(NewControl, TAG_EJOB);
+
+    return STATUS_SUCCESS;
+}
+
 NTSTATUS
 NTAPI
 NtQueryInformationJobObject(
@@ -1549,6 +1672,7 @@ NtQueryInformationJobObject(
     JOBOBJECT_BASIC_UI_RESTRICTIONS Restrictions;
     JOBOBJECT_END_OF_JOB_TIME_INFORMATION EndOfJob;
     JOBOBJECT_JOBSET_INFORMATION Set;
+    PSP_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION CpuRateControl;
     PJOBOBJECT_BASIC_PROCESS_ID_LIST List = NULL;
     LARGE_INTEGER RunningKernelTime, RunningUserTime;
     PVOID Source = NULL;
@@ -1794,6 +1918,20 @@ NtQueryInformationJobObject(
             break;
         }
 
+        case JobObjectCpuRateControlInformation:
+            Length = sizeof(CpuRateControl);
+
+            if (JobInformationLength < Length)
+            {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+
+            PspQueryJobCpuRateControlLocked(Job, &CpuRateControl);
+            Source = &CpuRateControl;
+            Status = STATUS_SUCCESS;
+            break;
+
         case JobObjectSecurityLimitInformation:
             /*
              * A job used to be able to cut down the token of every process
@@ -1867,6 +2005,9 @@ PspJobInformationAlignment(
         case JobObjectEndOfJobTimeInformation:
             return TYPE_ALIGNMENT(JOBOBJECT_END_OF_JOB_TIME_INFORMATION);
 
+        case JobObjectCpuRateControlInformation:
+            return TYPE_ALIGNMENT(PSP_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION);
+
         default:
             return sizeof(ULONG_PTR);
     }
@@ -1885,6 +2026,7 @@ NtSetInformationJobObject(
     JOBOBJECT_ASSOCIATE_COMPLETION_PORT Port;
     JOBOBJECT_BASIC_UI_RESTRICTIONS Restrictions;
     JOBOBJECT_END_OF_JOB_TIME_INFORMATION EndOfJob;
+    PSP_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION CpuRateControl;
     ULONG Valid;
     ULONG Length;
     NTSTATUS Status;
@@ -2145,6 +2287,21 @@ NtSetInformationJobObject(
 
                 if (Completion != NULL) ObDereferenceObject(Completion);
             }
+            break;
+
+        case JobObjectCpuRateControlInformation:
+            if (JobInformationLength != sizeof(CpuRateControl))
+            {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+
+            Status = PspCopyJobInformation(&CpuRateControl,
+                                           JobInformation,
+                                           sizeof(CpuRateControl));
+            if (!NT_SUCCESS(Status)) break;
+
+            Status = PspSetJobCpuRateControl(Job, &CpuRateControl);
             break;
 
         case JobObjectSecurityLimitInformation:
