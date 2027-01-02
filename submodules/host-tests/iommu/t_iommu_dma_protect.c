@@ -107,5 +107,32 @@ int main(void)
         HOST_CHECK(Eng.FaultDropped == 3U);
     }
 
+    {
+        HAL_IOMMU_ENGINE Iso;
+        HAL_IOMMU_BDF Dev1 = { 0U, 0U, 1U, 0U };
+        HAL_IOMMU_BDF Dev2 = { 0U, 0U, 2U, 0U };
+        HAL_IOMMU_BDF Dev3 = { 0U, 0U, 3U, 0U };
+        HAL_IOMMU_FAULT_RECORD IsoFault;
+        uint64_t Phys = 0ULL;
+
+        HalIommuEngineInit(&Iso);
+        HOST_CHECK(HalIommuProvisionIsolatedDevice(NULL, &Dev1, 1U, 0x100000ULL, 0x1000000ULL, 0x100000ULL, 0x100000ULL, HAL_IOMMU_PERM_READ) == 0);
+        HOST_CHECK(HalIommuProvisionIsolatedDevice(&Iso, &Dev1, 0U, 0x100000ULL, 0x1000000ULL, 0x100000ULL, 0x100000ULL, HAL_IOMMU_PERM_READ) == 0);
+        HOST_CHECK(HalIommuProvisionIsolatedDevice(&Iso, &Dev1, 1U, 0x100000ULL, 0x1000000ULL, 0x100000ULL, 0x100000ULL, 0U) == 0);
+        HOST_CHECK(HalIommuProvisionIsolatedDevice(&Iso, &Dev1, 1U, 0x100000ULL, 0x1000000ULL, 0x100000ULL, 0x100000ULL,
+                                                   HAL_IOMMU_PERM_READ | HAL_IOMMU_PERM_WRITE) == 1);
+        HOST_CHECK(HalIommuProvisionIsolatedDevice(&Iso, &Dev2, 2U, 0x100000ULL, 0x1000000ULL, 0x101000ULL, 0x101000ULL,
+                                                   HAL_IOMMU_PERM_READ | HAL_IOMMU_PERM_WRITE) == 1);
+        HOST_CHECK(HalIommuProvisionIsolatedDevice(&Iso, &Dev3, 1U, 0x100000ULL, 0x1000000ULL, 0x102000ULL, 0x102000ULL,
+                                                   HAL_IOMMU_PERM_READ) == 0);
+        HOST_CHECK(HalIommuCreateDomain(&Iso, 9U, 0U, 0x100000ULL, 0x1000000ULL) == 1);
+        HOST_CHECK(HalIommuProvisionIsolatedDevice(&Iso, &Dev3, 9U, 0x100000ULL, 0x1000000ULL, 0x103000ULL, 0x103000ULL,
+                                                   HAL_IOMMU_PERM_READ) == 0);
+        HOST_CHECK(HalIommuProvisionIsolatedDevice(&Iso, &Dev1, 10U, 0x100000ULL, 0x1000000ULL, 0x100000ULL, 0x100000ULL,
+                                                   HAL_IOMMU_PERM_READ) == 0);
+        HOST_CHECK(HalIommuDmaTranslate(&Iso, &Dev2, 0x100000ULL, HAL_IOMMU_PERM_READ, &Phys) == HAL_IOMMU_FAULT_UNMAPPED_IOVA);
+        HOST_CHECK(HalIommuPopFault(&Iso, &IsoFault) == 1 && IsoFault.Reason == HAL_IOMMU_FAULT_UNMAPPED_IOVA && IsoFault.DomainId == 2U);
+    }
+
     return HOST_CHECK_DONE();
 }

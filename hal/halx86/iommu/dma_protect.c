@@ -485,3 +485,27 @@ int HalIommuPopFault(HAL_IOMMU_ENGINE *Engine,
     Engine->FaultCount--;
     return 1;
 }
+
+int HalIommuProvisionIsolatedDevice(HAL_IOMMU_ENGINE *Engine,
+                                    const HAL_IOMMU_BDF *Bdf,
+                                    uint16_t DomainId,
+                                    uint64_t ApertureBase,
+                                    uint64_t ApertureLength,
+                                    uint64_t Iova,
+                                    uint64_t PhysAddr,
+                                    uint32_t Perms)
+{
+    uint64_t Translated = 0ULL;
+
+    if (!Engine || !Bdf || DomainId == 0U || (Perms & (HAL_IOMMU_PERM_READ | HAL_IOMMU_PERM_WRITE)) == 0U)
+        return 0;
+    if (!HalIommuCreateDomain(Engine, DomainId, Bdf->Segment, ApertureBase, ApertureLength))
+        return 0;
+    if (!HalIommuAttachBdf(Engine, Bdf, DomainId))
+        return 0;
+    if (!HalIommuDomainMapPage(Engine, DomainId, Iova, PhysAddr, Perms))
+        return 0;
+    if (HalIommuDmaTranslate(Engine, Bdf, Iova, Perms, &Translated) != HAL_IOMMU_FAULT_NONE)
+        return 0;
+    return (Translated == PhysAddr) ? 1 : 0;
+}

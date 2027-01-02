@@ -13,6 +13,7 @@ list(APPEND HAL_GENERIC_SOURCE
     generic/gsihints.c
     generic/halinit.c
     generic/iommu_hal.c
+    iommu/dma_protect.c
     generic/kdpci.c
     generic/memory.c
     generic/misc.c
