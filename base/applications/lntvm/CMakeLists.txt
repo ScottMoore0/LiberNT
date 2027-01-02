@@ -5,6 +5,7 @@ add_executable(lntvm
     linux_boot.c
     p9_runner.c
     main.c
+    virtio_fs_net.c
     lntvm.rc)
 
 set_module_type(lntvm win32cui UNICODE)

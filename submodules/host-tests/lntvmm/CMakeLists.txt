@@ -7,6 +7,9 @@ host_c_test(NAME lntvmm.smp_apic SOURCE t_lntvmm_smp_apic.c
 host_c_test(NAME lntvmm.virtio_vmm SOURCE t_lntvm_virtio.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/lntvm)
 
+host_c_test(NAME lntvm.virtio_fs_net SOURCE t_lntvm_virtio_fs_net.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT} ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/lntvm)
+
 host_c_test(NAME lntvmm.wsl_cli SOURCE t_wsl_cli.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/wsl)
 
