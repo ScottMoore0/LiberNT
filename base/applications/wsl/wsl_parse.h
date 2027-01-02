@@ -27,6 +27,10 @@ typedef struct _WSL_OPTIONS
     int Verbose;
     int RequestedVersion; /* 0=default, 1=WSL1 (lxcore), 2=WSL2 (lntvm) */
     const wchar_t *Distro;
+    int EnableGui;
+    int SandboxMode;
+    int VcpuCount;
+    int MemoryMb;
     int ExecArgIndex;
 } WSL_OPTIONS;
 
