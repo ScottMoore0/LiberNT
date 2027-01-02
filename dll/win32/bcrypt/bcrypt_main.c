@@ -2160,18 +2160,35 @@ static NTSTATUS decrypt_aes_gcm( struct key *key, const UCHAR *input, ULONG inpu
 {
     SYMCRYPT_ERROR error;
 
+#ifdef __LIBERNT__
+    if (!output) return STATUS_SUCCESS;
+    if (!info || info->cbSize != sizeof(*info) ||
+        info->dwInfoVersion != BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO_VERSION ||
+        !info->pbNonce || !info->cbNonce || !info->pbTag || info->cbTag < 12 || info->cbTag > 16)
+        return STATUS_INVALID_PARAMETER;
+#else
     if (!info || !info->pbNonce || !info->pbTag || info->cbTag < 12 || info->cbTag > 16)
         return STATUS_INVALID_PARAMETER;
+#endif
     if (info->dwFlags & BCRYPT_AUTH_MODE_CHAIN_CALLS_FLAG) FIXME( "call chaining not implemented\n" );
 
+#ifndef __LIBERNT__
     if (!output) return STATUS_SUCCESS;
+#endif
     if (output_len < *ret_len) return STATUS_BUFFER_TOO_SMALL;
 
     EnterCriticalSection( &key->s.cs );
 
     SymCryptGcmInit( &key->s.gcm.state, &key->s.gcm.handle, info->pbNonce, info->cbNonce );
+#ifdef __LIBERNT__
+    if (info->pbAuthData && info->cbAuthData)
+        SymCryptGcmAuthPart( &key->s.gcm.state, info->pbAuthData, info->cbAuthData );
+    if (input_len)
+        SymCryptGcmDecryptPart( &key->s.gcm.state, input, output, input_len );
+#else
     SymCryptGcmAuthPart( &key->s.gcm.state, info->pbAuthData, info->cbAuthData );
     SymCryptGcmDecryptPart( &key->s.gcm.state, input, output, input_len );
+#endif
     error = SymCryptGcmDecryptFinal( &key->s.gcm.state, info->pbTag, info->cbTag );
 
     LeaveCriticalSection( &key->s.cs );
@@ -2243,6 +2260,9 @@ static NTSTATUS decrypt_symmetric( struct key *key, const UCHAR *input, ULONG in
                                    const BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO *info, UCHAR *iv, ULONG iv_len,
                                    UCHAR *output, ULONG output_len, ULONG *ret_len, ULONG flags )
 {
+#ifdef __LIBERNT__
+    if (!ret_len) return STATUS_INVALID_PARAMETER;
+#endif
     *ret_len = input_len;
 
     if (key->s.mode == CHAIN_MODE_GCM && (flags & BCRYPT_BLOCK_PADDING)) return STATUS_INVALID_PARAMETER;
@@ -2542,18 +2562,35 @@ static NTSTATUS encrypt_aes_gcm( struct key *key, const UCHAR *input, ULONG inpu
                                  const BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO *info, UCHAR *output, ULONG output_len,
                                  ULONG *ret_len )
 {
+#ifdef __LIBERNT__
+    if (!output && input_len) return STATUS_SUCCESS;
+    if (!info || info->cbSize != sizeof(*info) ||
+        info->dwInfoVersion != BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO_VERSION ||
+        !info->pbNonce || !info->cbNonce || !info->pbTag || info->cbTag < 12 || info->cbTag > 16)
+        return STATUS_INVALID_PARAMETER;
+#else
     if (!info || !info->pbNonce || !info->pbTag || info->cbTag < 12 || info->cbTag > 16)
         return STATUS_INVALID_PARAMETER;
+#endif
     if (info->dwFlags & BCRYPT_AUTH_MODE_CHAIN_CALLS_FLAG) FIXME( "call chaining not implemented\n" );
 
+#ifndef __LIBERNT__
     if (input && !input_len) return STATUS_SUCCESS;
+#endif
     if (output_len < *ret_len) return STATUS_BUFFER_TOO_SMALL;
 
     EnterCriticalSection( &key->s.cs );
 
     SymCryptGcmInit( &key->s.gcm.state, &key->s.gcm.handle, info->pbNonce, info->cbNonce );
+#ifdef __LIBERNT__
+    if (info->pbAuthData && info->cbAuthData)
+        SymCryptGcmAuthPart( &key->s.gcm.state, info->pbAuthData, info->cbAuthData );
+    if (input_len)
+        SymCryptGcmEncryptPart( &key->s.gcm.state, input, output, input_len );
+#else
     SymCryptGcmAuthPart( &key->s.gcm.state, info->pbAuthData, info->cbAuthData );
     SymCryptGcmEncryptPart( &key->s.gcm.state, input, output, input_len );
+#endif
     SymCryptGcmEncryptFinal( &key->s.gcm.state, info->pbTag, info->cbTag );
 
     LeaveCriticalSection( &key->s.cs );
@@ -2614,6 +2651,9 @@ static NTSTATUS encrypt_symmetric( struct key *key, const UCHAR *input, ULONG in
                                    const BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO *info, UCHAR *iv, ULONG iv_len,
                                    UCHAR *output, ULONG output_len, ULONG *ret_len, ULONG flags )
 {
+#ifdef __LIBERNT__
+    if (!ret_len) return STATUS_INVALID_PARAMETER;
+#endif
     *ret_len = input_len;
 
     if (key->s.mode == CHAIN_MODE_ECB && iv) return STATUS_INVALID_PARAMETER;
