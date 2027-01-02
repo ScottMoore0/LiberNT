@@ -1089,10 +1089,20 @@ SeFastTraverseCheck(
 
     PAGED_CODE();
 
-    UNREFERENCED_PARAMETER(AccessState);
-
     if (AccessMode == KernelMode) return TRUE;
     if (SecurityDescriptor == NULL) return FALSE;
+
+    if (AccessState != NULL)
+    {
+        PTOKEN Token = (PTOKEN)SeQuerySubjectContextToken(&AccessState->SubjectSecurityContext);
+
+        /* Restricted and AppContainer (LowBox) tokens must pass full capability and SID checks */
+        if (Token != NULL &&
+            (Token->RestrictedSidCount != 0 || Token->Package != NULL))
+        {
+            return FALSE;
+        }
+    }
 
     if (!NT_SUCCESS(RtlGetDaclSecurityDescriptor(SecurityDescriptor,
                                                  &Present,
@@ -1114,7 +1124,7 @@ SeFastTraverseCheck(
         /* Anything that refuses has to be read in order, so no shortcut */
         if (Ace->Header.AceType != ACCESS_ALLOWED_ACE_TYPE) return FALSE;
 
-        if (!RtlEqualSid(SepGetSidFromAce(Ace), SeWorldSid)) continue;
+        if (SeWorldSid == NULL || !RtlEqualSid(SepGetSidFromAce(Ace), SeWorldSid)) continue;
 
         if ((((PKNOWN_ACE)Ace)->Mask & DesiredAccess) == DesiredAccess)
             return TRUE;
