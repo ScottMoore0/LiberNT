@@ -5,6 +5,8 @@
 
 enable_language(CXX)
 
+host_c_test(NAME d3d11.graphicscapture_state SOURCE t_graphicscapture_state.c)
+
 # The runtime uses the d3dukmdt.h of the SDK; Wine's copy of it stays out.
 host_c_test(NAME d3d11.shader_signatures SOURCE t_shader_signatures.cpp COMPONENT d3d11
             DEFINES _WINSOCKAPI_ _WINSOCK2API_ _Thread_local=__thread stricmp=strcasecmp __WINE_D3DUKMDT_H)

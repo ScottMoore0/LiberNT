@@ -104,6 +104,8 @@ item_get_DisplayName(IGraphicsCaptureItem *Iface, HSTRING *Value)
         Length = GetWindowTextW(Item->Window, Title, ARRAYSIZE(Title));
         return WindowsCreateString(Title, Length > 0 ? Length : 0, Value);
     }
+    if (Item->AllDisplays)
+        return WindowsCreateString(L"All displays", ARRAYSIZE(L"All displays") - 1, Value);
     Info.cbSize = sizeof(Info);
     if (!GetMonitorInfoW(Item->Monitor, (MONITORINFO *)&Info))
         return WindowsCreateString(L"", 0, Value);
@@ -130,6 +132,14 @@ capture_item_get_rect(struct capture_item *Item, RECT *Rect, BOOL *Gone)
         {
             return FALSE;
         }
+        return Rect->right > Rect->left && Rect->bottom > Rect->top;
+    }
+    if (Item->AllDisplays)
+    {
+        Rect->left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+        Rect->top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        Rect->right = Rect->left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
+        Rect->bottom = Rect->top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
         return Rect->right > Rect->left && Rect->bottom > Rect->top;
     }
     if (!GetMonitorInfoW(Item->Monitor, &Info))
@@ -221,6 +231,20 @@ capture_item_create(HWND Window, HMONITOR Monitor, struct capture_item **Out)
         free(Item);
         return Hr;
     }
+    *Out = Item;
+    return S_OK;
+}
+
+HRESULT
+capture_item_create_all_displays(struct capture_item **Out)
+{
+    struct capture_item *Item;
+    HRESULT Hr;
+
+    Hr = capture_item_create(NULL, NULL, &Item);
+    if (FAILED(Hr))
+        return Hr;
+    Item->AllDisplays = TRUE;
     *Out = Item;
     return S_OK;
 }

@@ -73,9 +73,7 @@ struct capture_session
     LONG Refcount;
     SRWLOCK Lock;
     struct capture_engine *Engine;
-    BOOL Started;
-    BOOL Closed;
-    BOOL Border;
+    WGC_SESSION_STATE State;
 };
 
 static void pool_return_buffer(struct frame_pool *Pool, UINT Generation, UINT Index);
@@ -1069,7 +1067,7 @@ session_close(struct capture_session *Session)
     AcquireSRWLockExclusive(&Session->Lock);
     Engine = Session->Engine;
     Session->Engine = NULL;
-    Session->Closed = TRUE;
+    wgc_session_state_close(&Session->State);
     ReleaseSRWLockExclusive(&Session->Lock);
     if (!Engine)
         return;
@@ -1152,20 +1150,22 @@ session_StartCapture(IGraphicsCaptureSession *Iface)
     struct capture_session *Session = session_from_IGraphicsCaptureSession(Iface);
     struct capture_engine *Engine;
     HRESULT Hr = S_OK;
+    int Action;
 
     AcquireSRWLockExclusive(&Session->Lock);
     Engine = Session->Engine;
-    if (Session->Closed || !Engine)
+    Action = wgc_session_state_begin_start(&Session->State);
+    if (Action == WGC_STATE_CLOSED || !Engine)
     {
         Hr = RO_E_CLOSED;
     }
-    else if (!Session->Started)
+    else if (Action == WGC_STATE_OK)
     {
         InterlockedIncrement(&Engine->Refcount);
         Engine->Thread = CreateThread(NULL, 0, engine_thread, Engine, 0, NULL);
         if (Engine->Thread)
         {
-            Session->Started = TRUE;
+            wgc_session_state_mark_started(&Session->State);
         }
         else
         {
@@ -1173,7 +1173,7 @@ session_StartCapture(IGraphicsCaptureSession *Iface)
             InterlockedDecrement(&Engine->Refcount);
         }
     }
-    /* TODO: the result of a second StartCapture on Windows 11 */
+    /* Windows 11 returns S_OK as a no-op on a second StartCapture while open. */
     ReleaseSRWLockExclusive(&Session->Lock);
     return Hr;
 }
@@ -1210,12 +1210,14 @@ static HRESULT WINAPI
 session2_get_IsCursorCaptureEnabled(IGraphicsCaptureSession2 *Iface, boolean *Value)
 {
     struct capture_session *Session = session2_session(Iface);
+    int Enabled = 1;
 
     if (!Value)
         return E_POINTER;
     AcquireSRWLockShared(&Session->Lock);
-    *Value = Session->Engine ? ReadAcquire(&Session->Engine->Cursor) != 0 : TRUE;
+    wgc_session_state_get_cursor(&Session->State, &Enabled);
     ReleaseSRWLockShared(&Session->Lock);
+    *Value = Enabled != 0;
     return S_OK;
 }
 
@@ -1223,12 +1225,15 @@ static HRESULT WINAPI
 session2_put_IsCursorCaptureEnabled(IGraphicsCaptureSession2 *Iface, boolean Value)
 {
     struct capture_session *Session = session2_session(Iface);
+    HRESULT Hr = S_OK;
 
-    AcquireSRWLockShared(&Session->Lock);
-    if (Session->Engine)
+    AcquireSRWLockExclusive(&Session->Lock);
+    if (wgc_session_state_set_cursor(&Session->State, Value != 0) == WGC_STATE_CLOSED)
+        Hr = RO_E_CLOSED;
+    else if (Session->Engine)
         InterlockedExchange(&Session->Engine->Cursor, Value != 0);
-    ReleaseSRWLockShared(&Session->Lock);
-    return S_OK;
+    ReleaseSRWLockExclusive(&Session->Lock);
+    return Hr;
 }
 
 static const IGraphicsCaptureSession2Vtbl session2_vtbl =
@@ -1249,12 +1254,14 @@ static HRESULT WINAPI
 session3_get_IsBorderRequired(IGraphicsCaptureSession3 *Iface, boolean *Value)
 {
     struct capture_session *Session = session3_session(Iface);
+    int Border = 1;
 
     if (!Value)
         return E_POINTER;
     AcquireSRWLockShared(&Session->Lock);
-    *Value = Session->Border;
+    wgc_session_state_get_border(&Session->State, &Border);
     ReleaseSRWLockShared(&Session->Lock);
+    *Value = Border != 0;
     return S_OK;
 }
 
@@ -1262,12 +1269,14 @@ static HRESULT WINAPI
 session3_put_IsBorderRequired(IGraphicsCaptureSession3 *Iface, boolean Value)
 {
     struct capture_session *Session = session3_session(Iface);
+    HRESULT Hr = S_OK;
 
     AcquireSRWLockExclusive(&Session->Lock);
     /* TODO: draw the capture border around the captured item */
-    Session->Border = Value != 0;
+    if (wgc_session_state_set_border(&Session->State, Value != 0) == WGC_STATE_CLOSED)
+        Hr = RO_E_CLOSED;
     ReleaseSRWLockExclusive(&Session->Lock);
-    return S_OK;
+    return Hr;
 }
 
 static const IGraphicsCaptureSession3Vtbl session3_vtbl =
@@ -1328,7 +1337,7 @@ session_create(struct frame_pool *Pool, struct capture_item *Item, IGraphicsCapt
     Session->IGraphicsCaptureSession3_iface.lpVtbl = &session3_vtbl;
     Session->IClosable_iface.lpVtbl = &session_closable_vtbl;
     Session->Refcount = 1;
-    Session->Border = TRUE;
+    wgc_session_state_init(&Session->State);
     Session->Engine = Engine;
     InitializeSRWLock(&Session->Lock);
     *Result = &Session->IGraphicsCaptureSession_iface;

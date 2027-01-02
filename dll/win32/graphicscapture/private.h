@@ -41,6 +41,7 @@
 
 #include <wine/debug.h>
 #include "weakref.h"
+#include "session_state.h"
 
 struct event_entry
 {
@@ -69,11 +70,13 @@ struct capture_item
     struct weak_reference_source WeakSource;
     HWND Window;
     HMONITOR Monitor;
+    BOOL AllDisplays;
     struct event_list Closed;
     LONG ClosedRaised;
 };
 
 HRESULT capture_item_create(HWND Window, HMONITOR Monitor, struct capture_item **Item);
+HRESULT capture_item_create_all_displays(struct capture_item **Item);
 struct capture_item *capture_item_from_interface(IGraphicsCaptureItem *Iface);
 BOOL capture_item_get_rect(struct capture_item *Item, RECT *Rect, BOOL *Gone);
 void capture_item_raise_closed(struct capture_item *Item);
