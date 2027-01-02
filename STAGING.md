@@ -24,7 +24,10 @@ submission.
 | `pr/se-01-*` .. `pr/se-08-*` | 8 | Stage E: `lntvmm` multi-exit runloop + LAPIC timer/EOI + AP INIT/SIPI, `lntvm` 9P2000.L `/mnt/c` server & event loop, `netlogon` AD wire transport & `gpapi` Registry.pol applier, `fwpkclnt` live WFP global table & `netsh` advfirewall rule parser, `fvevol` multi-sector IRP crypto & metadata protection, IOMMU PCI BDF attachment & scatter-gather DMA, `viogpu3d` VirtIO 1.2 PCI `COMMON_CFG` state machine, `viogpu3d_umd` WDDM 3.2 VirGL/Venus UMD. |
 | `pr/sf-01-*` .. `pr/sf-05-*` | 5 | Stage F: `kernelbase` Windows 11 24H2 exports (`GetMachineTypeAttributes`, bad-memory notifications, `AreShortNamesEnabled`, `ReleasePseudoConsole`, `CheckGroupPolicyEnabled`), `ntdll` exports (`RtlGetSuiteMask`, `RtlGetPersistedStateLocation`, `NtQueryAuxiliaryCounterFrequency`), `conutils` ConPTY session & key-to-VT100 encoder, `mfplat` H.264/HEVC/AV1/VP9/AAC/Opus codec & sample validators, `user32` `GetSystemDpiForProcess` & `GetTitleBarInfoEx`. |
 | `pr/sg-01-*` .. `pr/sg-04-*` | 4 | Stage G: WinUI 3 unpackaged XAML visual tree measure/arrange & `AppWindow` + PRI integration, `spoolss` IPP HTTP/1.1 POST & chunked response parser, Windows 11 Snap Layout geometry engine & UIA provider tree, `ntos/cc` 2 MiB coalesced write-behind flush batching. |
-| `staging` | 1 | Integrated branch (`master` + all 93 verified `pr/*` commits combined for end-to-end testing). |
+| `pr/l2-01-*` .. `pr/l2-06-*` | 6 | Phase L2 live OS proofs: live WFP packet drop (`tcpip`/`fwpkclnt`/`netsh`), live ACPI DMAR/IVRS IOMMU HAL DMA wiring, live `swtpm` TPM 2.0 + `fvevol` XTS-AES-256 sector unlock, live Samba 4 AD CLDAP/KDC + `gpapi` GPO apply, live nested AMD-V SVM `VMRUN` + 9P2000.L, live VirtIO-GPU 3D WDDM 3.2 UMD frame submission. |
+| `pr/l3-01-*` .. `pr/l3-03-*` | 3 | Phase L3 Win11 24H2/26H2 app parity: `kernelbase!CreateFileMapping2` via `NtCreateSectionEx`, `kernelbase!VirtualProtectFromApp`, and `combase!WindowsReplaceString` (WinRT `HSTRING`), each pinned by Windows 11-verified apitests. |
+| `pr/l4-01-*` | 1 | Phase L4 performance tuning: single-pass coalesced `CcFlushCache` -> `MiSegmentFlush` for unlogged non-pinned files (~9-10x live random 4K write+flush IOPS gain). |
+| `staging` | 1 | Integrated branch (`master` + all 103 verified `pr/*` commits combined for end-to-end testing). |
 
 ## Upstream Submission Policy
 
