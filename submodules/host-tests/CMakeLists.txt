@@ -1015,3 +1015,7 @@ endif()
 if(BUILD_TESTING)
     add_subdirectory(dwrite)
 endif()
+
+if(BUILD_TESTING)
+    add_subdirectory(fuzz)
+endif()
