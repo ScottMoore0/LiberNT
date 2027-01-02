@@ -393,3 +393,93 @@ int VioGpu3dBridgeIsFenceComplete(const VIOGPU3D_UMD_BRIDGE *Bridge, uint64_t Fe
         return 0;
     return (Bridge->CompletedFenceId >= FenceId) ? 1 : 0;
 }
+
+int VioGpu3dBridgeDispatchEscape(VIOGPU3D_UMD_BRIDGE *Bridge, void *Data, size_t DataSize,
+                                 VIRTIO_GPU_CTX_CREATE *OptCtxOut,
+                                 VIRTIO_GPU_CMD_SUBMIT *OptSubmitOut,
+                                 uint32_t *OutGpuCmdType)
+{
+    VIOGPU3D_ESCAPE_HDR *Hdr;
+    VIRTIO_GPU_CTX_CREATE LocalCtx;
+    VIRTIO_GPU_RESOURCE_CREATE_3D LocalRes3d;
+    VIRTIO_GPU_RESOURCE_CREATE_BLOB LocalBlob;
+    VIRTIO_GPU_CMD_SUBMIT LocalSubmit;
+
+    if (OutGpuCmdType)
+        *OutGpuCmdType = 0U;
+    if (!Bridge || !Data || DataSize < sizeof(VIOGPU3D_ESCAPE_HDR))
+        return 0;
+
+    Hdr = (VIOGPU3D_ESCAPE_HDR *)Data;
+    if (Hdr->Magic != VIOGPU3D_ESCAPE_MAGIC)
+        return -1;
+    if (Hdr->Version != VIOGPU3D_ESCAPE_VERSION)
+        return 0;
+
+    switch (Hdr->Op)
+    {
+        case VIOGPU3D_ESC_QUERY_CAPS:
+            if (DataSize < sizeof(VIOGPU3D_ESCAPE_QUERY_CAPS))
+                return 0;
+            return VioGpu3dBridgeQueryCaps(Bridge, (VIOGPU3D_ESCAPE_QUERY_CAPS *)Data);
+
+        case VIOGPU3D_ESC_CREATE_CONTEXT:
+            if (DataSize < sizeof(VIOGPU3D_ESCAPE_CREATE_CTX))
+                return 0;
+            if (!VioGpu3dBridgeCreateCtx(Bridge, (VIOGPU3D_ESCAPE_CREATE_CTX *)Data,
+                                         OptCtxOut ? OptCtxOut : &LocalCtx))
+                return 0;
+            if (OutGpuCmdType)
+                *OutGpuCmdType = VIRTIO_GPU_CMD_CTX_CREATE;
+            return 1;
+
+        case VIOGPU3D_ESC_DESTROY_CONTEXT:
+        {
+            VIOGPU3D_ESCAPE_DESTROY_CTX *Req = (VIOGPU3D_ESCAPE_DESTROY_CTX *)Data;
+            if (DataSize < sizeof(VIOGPU3D_ESCAPE_DESTROY_CTX))
+                return 0;
+            if (!VioGpu3dBridgeDestroyCtx(Bridge, Req->CtxId))
+                return 0;
+            Req->Hdr.Status = 0U;
+            return 1;
+        }
+
+        case VIOGPU3D_ESC_CREATE_RESOURCE_3D:
+            if (DataSize < sizeof(VIOGPU3D_ESCAPE_CREATE_RES_3D))
+                return 0;
+            return VioGpu3dBridgeCreateResource3D(Bridge, (VIOGPU3D_ESCAPE_CREATE_RES_3D *)Data, &LocalRes3d);
+
+        case VIOGPU3D_ESC_CREATE_BLOB:
+            if (DataSize < sizeof(VIOGPU3D_ESCAPE_CREATE_BLOB))
+                return 0;
+            return VioGpu3dBridgeCreateBlob(Bridge, (VIOGPU3D_ESCAPE_CREATE_BLOB *)Data, &LocalBlob);
+
+        case VIOGPU3D_ESC_SUBMIT_3D:
+        {
+            VIOGPU3D_ESCAPE_SUBMIT_3D *Req = (VIOGPU3D_ESCAPE_SUBMIT_3D *)Data;
+            size_t TailBytes;
+            const uint32_t *Words;
+
+            if (DataSize < sizeof(VIOGPU3D_ESCAPE_SUBMIT_3D))
+                return 0;
+            TailBytes = DataSize - sizeof(VIOGPU3D_ESCAPE_SUBMIT_3D);
+            if (Req->PayloadBytes == 0U || (Req->PayloadBytes & 3U) != 0U || (size_t)Req->PayloadBytes > TailBytes)
+                return 0;
+            Words = (const uint32_t *)((const uint8_t *)Data + sizeof(VIOGPU3D_ESCAPE_SUBMIT_3D));
+            if (!VioGpu3dBridgeSubmit3D(Bridge, Req, Words, Req->PayloadBytes / 4U,
+                                        OptSubmitOut ? OptSubmitOut : &LocalSubmit))
+                return 0;
+            if (OutGpuCmdType)
+                *OutGpuCmdType = VIRTIO_GPU_CMD_SUBMIT_3D;
+            return 1;
+        }
+
+        case VIOGPU3D_ESC_WAIT_FENCE:
+            if (DataSize < sizeof(VIOGPU3D_ESCAPE_WAIT_FENCE))
+                return 0;
+            return VioGpu3dBridgeWaitFence(Bridge, (VIOGPU3D_ESCAPE_WAIT_FENCE *)Data);
+
+        default:
+            return 0;
+    }
+}

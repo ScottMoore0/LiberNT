@@ -8,6 +8,7 @@
 #include "softgpu_2d_core.h"
 #include "viogpu3d_proto.h"
 #include "virtio_pci.h"
+#include "virgl_escape.h"
 
 #define VIOGPU3D_TAG                '3GoV'
 #define VIOGPU3D_DEFAULT_WIDTH      1280u
@@ -62,6 +63,9 @@ typedef struct _VIOGPU3D_CONTEXT
     ULONG ScanoutResourceId;
     ULONG Context3dId;
     VIOGPU3D_CAPS Caps;
+    VIOGPU3D_CAPS BridgeCaps;
+    VIOGPU3D_UMD_BRIDGE Bridge;
+    KSPIN_LOCK BridgeLock;
     BOOLEAN DisplayEnabled;
 } VIOGPU3D_CONTEXT, *PVIOGPU3D_CONTEXT;
 
@@ -564,6 +568,7 @@ VioGpu3dOpen(
         return STATUS_INSUFFICIENT_RESOURCES;
 
     KeInitializeSpinLock(&Context->VqLock);
+    KeInitializeSpinLock(&Context->BridgeLock);
 
     RtlZeroMemory(&DeviceInfo, sizeof(DeviceInfo));
     if (DxgkInterface->DxgkCbGetDeviceInformation != NULL &&
@@ -615,6 +620,12 @@ VioGpu3dOpen(
                          2u);
     }
 
+    VioGpu3dCapsInit(&Context->BridgeCaps,
+                     Context->Caps.NegotiatedFeatures | VIRTIO_GPU_F_VIRGL |
+                     VIRTIO_GPU_F_RESOURCE_BLOB | VIRTIO_GPU_F_CONTEXT_INIT,
+                     Context->Caps.NumScanouts ? Context->Caps.NumScanouts : 1u,
+                     Context->Caps.NumCapsets ? Context->Caps.NumCapsets : 2u);
+    VioGpu3dBridgeInit(&Context->Bridge, &Context->BridgeCaps);
     Context->Context3dId = VioGpu3dAllocContextId(&Context->Caps);
     if (Context->HwReady && Context->Caps.HasVirgl &&
         VioGpu3dBuildCtxCreate(&CtxCmd, Context->Context3dId, VIRTIO_GPU_CAPSET_VIRGL2, "LiberNT-WDDM32"))
@@ -911,5 +922,58 @@ SoftGpuPlatformQueryDescriptor(
     Length = min(DeviceDescriptor->DescriptorLength, Device->EdidLength - DeviceDescriptor->DescriptorOffset);
     RtlCopyMemory(DeviceDescriptor->DescriptorBuffer, Device->Edid + DeviceDescriptor->DescriptorOffset, Length);
     DeviceDescriptor->DescriptorLength = Length;
+    return STATUS_SUCCESS;
+}
+
+NTSTATUS
+SoftGpuPlatformEscape(
+    _Inout_ PSOFTGPU_DEVICE Device,
+    _In_ CONST DXGKARG_ESCAPE *Escape)
+{
+    PVIOGPU3D_CONTEXT Context;
+    KIRQL OldIrql;
+    VIRTIO_GPU_CTX_CREATE CtxCmd;
+    VIRTIO_GPU_CMD_SUBMIT SubmitCmd;
+    VIRTIO_GPU_CTRL_HDR Resp;
+    uint32_t GpuCmdType = 0;
+    int Result;
+
+    if (Device == NULL || Device->PlatformContext == NULL ||
+        Escape == NULL || Escape->pPrivateDriverData == NULL)
+    {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    if (Escape->PrivateDriverDataSize < sizeof(VIOGPU3D_ESCAPE_HDR))
+        return STATUS_NOT_SUPPORTED;
+
+    Context = Device->PlatformContext;
+    RtlZeroMemory(&CtxCmd, sizeof(CtxCmd));
+    RtlZeroMemory(&SubmitCmd, sizeof(SubmitCmd));
+
+    KeAcquireSpinLock(&Context->BridgeLock, &OldIrql);
+    Result = VioGpu3dBridgeDispatchEscape(&Context->Bridge,
+                                          Escape->pPrivateDriverData,
+                                          Escape->PrivateDriverDataSize,
+                                          &CtxCmd,
+                                          &SubmitCmd,
+                                          &GpuCmdType);
+    if (Result == 1 && GpuCmdType == VIRTIO_GPU_CMD_SUBMIT_3D && SubmitCmd.Hdr.FenceId != 0ULL)
+        VioGpu3dBridgeSignalFence(&Context->Bridge, SubmitCmd.Hdr.FenceId);
+    KeReleaseSpinLock(&Context->BridgeLock, OldIrql);
+
+    if (Result < 0)
+        return STATUS_NOT_SUPPORTED;
+    if (Result == 0)
+        return STATUS_INVALID_PARAMETER;
+
+    if (Context->HwReady && Context->Caps.HasVirgl)
+    {
+        if (GpuCmdType == VIRTIO_GPU_CMD_CTX_CREATE)
+            (VOID)VioGpu3dSubmitControlCmd(Context, &CtxCmd, sizeof(CtxCmd), &Resp, sizeof(Resp));
+        else if (GpuCmdType == VIRTIO_GPU_CMD_SUBMIT_3D)
+            (VOID)VioGpu3dSubmitControlCmd(Context, &SubmitCmd, sizeof(SubmitCmd), &Resp, sizeof(Resp));
+    }
+
     return STATUS_SUCCESS;
 }

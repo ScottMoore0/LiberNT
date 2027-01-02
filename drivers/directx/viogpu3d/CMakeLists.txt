@@ -20,7 +20,10 @@ add_library(viogpu3d MODULE
     ${CMAKE_CURRENT_BINARY_DIR}/viogpu3d.def)
 
 set_module_type(viogpu3d kernelmodedriver)
-target_link_libraries(viogpu3d softgpu_engine displib)
+add_softgpu_engine(viogpu3d_engine
+    DEFINITIONS
+    SOFTGPU_PLATFORM_PRIVATE_ESCAPE=1)
+target_link_libraries(viogpu3d viogpu3d_engine displib)
 add_importlibs(viogpu3d ntoskrnl hal)
 add_cd_file(TARGET viogpu3d DESTINATION libernt/system32/drivers FOR all)
 add_driver_inf(viogpu3d viogpu3d.inf)
