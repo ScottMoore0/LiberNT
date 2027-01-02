@@ -42,6 +42,7 @@ if(BUILD_TESTING)
     add_subdirectory(spoolss)
     add_subdirectory(shell)
     add_subdirectory(timedate)
+    add_subdirectory(wsl)
 endif()
 
 option(HOST_TEST_MMCC "Build native memory-manager and cache-manager tests" ON)
