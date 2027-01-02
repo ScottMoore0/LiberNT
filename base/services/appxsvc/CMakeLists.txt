@@ -9,6 +9,7 @@ add_library(appxsvc MODULE
     index.c
     manifest.c
     rpcserver.c
+    vfs.c
     appxsvc.rc
     ${CMAKE_CURRENT_BINARY_DIR}/appxsvc_s.c
     ${CMAKE_CURRENT_BINARY_DIR}/appxsvc.def)

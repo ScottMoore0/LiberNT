@@ -36,6 +36,9 @@ typedef struct _APPX_MANIFEST
     ULONGLONG MinVersion;
     BOOL HasDesktopFamily;
     WCHAR Dependency[51];
+    WCHAR ApplicationId[65];
+    WCHAR Executable[257];
+    WCHAR EntryPoint[129];
     /* The name of a feature the package needs and the service does not have, empty when there is none */
     WCHAR Unsupported[64];
 } APPX_MANIFEST, *PAPPX_MANIFEST;
@@ -47,6 +50,15 @@ typedef struct _APPX_INDEX_ENTRY
     const APPX_MANIFEST *Manifest;
     BYTE ManifestHash[APPX_HASH_SIZE];
 } APPX_INDEX_ENTRY, *PAPPX_INDEX_ENTRY;
+
+/* vfs.c */
+LONG AppxResolveVfsPath(_In_ PCWSTR PackageRoot, _In_ PCWSTR LogicalPath,
+                        _Out_writes_opt_(OutCch) PWSTR OutPath, _In_ SIZE_T OutCch,
+                        _Out_opt_ SIZE_T *RequiredCch);
+LONG AppxFormatAumid(_In_ PCWSTR PackageFamilyName, _In_ PCWSTR ApplicationId,
+                     _Out_writes_opt_(OutCch) PWSTR OutAumid, _In_ SIZE_T OutCch,
+                     _Out_opt_ SIZE_T *RequiredCch);
+BOOL AppxValidateToastActivation(_In_ PCWSTR Aumid, _In_opt_ PCWSTR Arguments, _In_ SIZE_T MaxArgCch);
 
 /* manifest.c */
 HRESULT AppxParseManifest(_In_ IStream *Stream, _Out_ PAPPX_MANIFEST Manifest);

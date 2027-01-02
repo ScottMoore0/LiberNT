@@ -111,6 +111,7 @@ void destroy_view( struct view *view )
 }
 
 #ifdef __LIBERNT__
+/* Match a WQL LIKE character class ([abc], [a-z], [^0-9]) against c. */
 static const WCHAR *eval_like_set( WCHAR c, const WCHAR *pattern, BOOL *match )
 {
     const WCHAR *p = pattern + 1;
@@ -124,7 +125,7 @@ static const WCHAR *eval_like_set( WCHAR c, const WCHAR *pattern, BOOL *match )
     c = towupper( c );
     while (*p && *p != ']')
     {
-        if (p[1] == '=' && p[2] && p[2] != ']')
+        if (p[1] == '-' && p[2] && p[2] != ']')
         {
             if (c >= towupper( p[0] ) && c <= towupper( p[2] )) found = TRUE;
             p += 3;

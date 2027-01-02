@@ -277,6 +277,33 @@ ReadElement(
         Reader->Found |= HAS_TARGET;
         return ReadTarget(Reader);
     }
+    if (IsAt(Reader, 2, L"Applications") && !wcscmp(Name, L"Application"))
+    {
+        WCHAR AppId[ARRAYSIZE(Manifest->ApplicationId)];
+        WCHAR Exe[ARRAYSIZE(Manifest->Executable)];
+        WCHAR Entry[ARRAYSIZE(Manifest->EntryPoint)];
+
+        hr = GetAttribute(Reader->Xml, L"Id", TRUE, AppId, ARRAYSIZE(AppId));
+        if (FAILED(hr))
+            return hr;
+        if (!AppId[0])
+            return SCHEMA_E_VALUE;
+        hr = GetAttribute(Reader->Xml, L"Executable", FALSE, Exe, ARRAYSIZE(Exe));
+        if (FAILED(hr))
+            return hr;
+        if (wcsstr(Exe, L".."))
+            return SCHEMA_E_VALUE;
+        hr = GetAttribute(Reader->Xml, L"EntryPoint", FALSE, Entry, ARRAYSIZE(Entry));
+        if (FAILED(hr))
+            return hr;
+        if (!Manifest->ApplicationId[0])
+        {
+            StringCchCopyW(Manifest->ApplicationId, ARRAYSIZE(Manifest->ApplicationId), AppId);
+            StringCchCopyW(Manifest->Executable, ARRAYSIZE(Manifest->Executable), Exe);
+            StringCchCopyW(Manifest->EntryPoint, ARRAYSIZE(Manifest->EntryPoint), Entry);
+        }
+        return S_OK;
+    }
     return S_OK;
 }
 

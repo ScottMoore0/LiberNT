@@ -43,10 +43,18 @@ static NTSTATUS WINAPI SpGetInfoUnified(PSecPkgInfoW PackageInfo)
         SECPKG_FLAG_INTEGRITY | SECPKG_FLAG_PRIVACY |
         SECPKG_FLAG_CONNECTION | SECPKG_FLAG_MULTI_REQUIRED |
         SECPKG_FLAG_EXTENDED_ERROR | SECPKG_FLAG_IMPERSONATION |
-        SECPKG_FLAG_ACCEPT_WIN32_NAME | SECPKG_FLAG_STREAM;
+        SECPKG_FLAG_ACCEPT_WIN32_NAME | SECPKG_FLAG_STREAM
+#ifdef __LIBERNT__
+        | SECPKG_FLAG_APPCONTAINER_PASSTHROUGH
+#endif
+        ;
     PackageInfo->wVersion   = 1;
     PackageInfo->wRPCID     = UNISP_RPC_ID;
+#ifdef __LIBERNT__
+    PackageInfo->cbMaxToken = 0x6000;
+#else
     PackageInfo->cbMaxToken = 0x4000;
+#endif
     PackageInfo->Name       = (LPWSTR)UNISP_NAME_W;
     PackageInfo->Comment    = (LPWSTR)UNISP_NAME_W;
 
@@ -67,10 +75,18 @@ static NTSTATUS WINAPI SpGetInfoSChannel(PSecPkgInfoW PackageInfo)
         SECPKG_FLAG_INTEGRITY | SECPKG_FLAG_PRIVACY |
         SECPKG_FLAG_CONNECTION | SECPKG_FLAG_MULTI_REQUIRED |
         SECPKG_FLAG_EXTENDED_ERROR | SECPKG_FLAG_IMPERSONATION |
-        SECPKG_FLAG_ACCEPT_WIN32_NAME | SECPKG_FLAG_STREAM;
+        SECPKG_FLAG_ACCEPT_WIN32_NAME | SECPKG_FLAG_STREAM
+#ifdef __LIBERNT__
+        | SECPKG_FLAG_APPCONTAINER_PASSTHROUGH
+#endif
+        ;
     PackageInfo->wVersion   = 1;
     PackageInfo->wRPCID     = UNISP_RPC_ID;
+#ifdef __LIBERNT__
+    PackageInfo->cbMaxToken = 0x6000;
+#else
     PackageInfo->cbMaxToken = 0x4000;
+#endif
     PackageInfo->Name       = (LPWSTR)SCHANNEL_NAME_W;
     PackageInfo->Comment    = schannelCommentW;
 

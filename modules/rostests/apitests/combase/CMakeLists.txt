@@ -1,6 +1,7 @@
 list(APPEND SOURCE
     ActivationFilter.c
     RestrictedErrorInfo.c
+    RoActivation.c
     testlist.c)
 
 add_executable(combase_apitest ${SOURCE})
