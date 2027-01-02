@@ -3614,12 +3614,22 @@ static BOOL match_dns_to_subject_alt_name(const CERT_EXTENSION *ext,
         union { IN_ADDR v4; IN6_ADDR v6; } address;
         const WCHAR *end;
         DWORD address_size = 0;
+        WCHAR ip_buf[64];
+        size_t server_len = wcslen(server_name);
 
         /* An iPAddress alternative name contains the network-order bytes. */
         if (!RtlIpv4StringToAddressW(server_name, TRUE, &end, &address.v4) && !*end)
             address_size = sizeof(address.v4);
         else if (!RtlIpv6StringToAddressW(server_name, &end, &address.v6) && !*end)
             address_size = sizeof(address.v6);
+        else if (server_len >= 3 && server_len - 2 < ARRAY_SIZE(ip_buf) &&
+                 server_name[0] == '[' && server_name[server_len - 1] == ']')
+        {
+            memcpy(ip_buf, server_name + 1, (server_len - 2) * sizeof(WCHAR));
+            ip_buf[server_len - 2] = 0;
+            if (!RtlIpv6StringToAddressW(ip_buf, &end, &address.v6) && !*end)
+                address_size = sizeof(address.v6);
+        }
 #endif
 
         /* RFC 5280 states that multiple instances of each name type may exist,
@@ -3640,7 +3650,34 @@ static BOOL match_dns_to_subject_alt_name(const CERT_EXTENSION *ext,
                           !memcmp(entry->IPAddress.pbData, &address, address_size);
                 continue;
             }
-#endif
+            if (entry->dwAltNameChoice == CERT_ALT_NAME_DNS_NAME && entry->pwszDNSName)
+            {
+                LPCWSTR dns = entry->pwszDNSName;
+                LPCWSTR dns_dot = wcschr(dns, '.');
+                LPCWSTR star = dns_dot ? wmemchr(dns, '*', dns_dot - dns) : NULL;
+
+                TRACE_(chain)("dNSName: %s\n", debugstr_w(dns));
+                if (star && star + 1 == dns_dot)
+                {
+                    LPCWSTR server_dot = wcschr(server_name, '.');
+                    LPCWSTR second_dot = dns_dot[1] ? wcschr(dns_dot + 1, '.') : NULL;
+                    size_t prefix_len = (size_t)(star - dns);
+
+                    if (!address_size && server_dot && second_dot && second_dot[1] &&
+                        !wcschr(dns_dot + 1, '*') &&
+                        (size_t)(server_dot - server_name) >= prefix_len &&
+                        (!prefix_len || !wcsnicmp(server_name, dns, prefix_len)) &&
+                        !wcsicmp(server_dot, dns_dot))
+                    {
+                        matches = TRUE;
+                    }
+                }
+                else if (!wcsicmp(server_name, dns))
+                {
+                    matches = TRUE;
+                }
+            }
+#else
             if (subjectName->rgAltEntry[i].dwAltNameChoice ==
              CERT_ALT_NAME_DNS_NAME)
             {
@@ -3650,18 +3687,6 @@ static BOOL match_dns_to_subject_alt_name(const CERT_EXTENSION *ext,
                 {
                     LPCWSTR server_name_dot;
 
-                    /* Matching a wildcard: a wildcard matches a single name
-                     * component, which is terminated by a dot.  RFC 1034
-                     * doesn't define whether multiple wildcards are allowed,
-                     * but I will assume that they are not until proven
-                     * otherwise.  RFC 1034 also states that 'the "*" label
-                     * always matches at least one whole label and sometimes
-                     * more, but always whole labels.'  Native crypt32 does not
-                     * match more than one label with a wildcard, so I do the
-                     * same here.  Thus, a wildcard only accepts the first
-                     * label, then requires an exact match of the remaining
-                     * string.
-                     */
                     server_name_dot = wcschr(server_name, '.');
                     if (server_name_dot)
                     {
@@ -3674,6 +3699,7 @@ static BOOL match_dns_to_subject_alt_name(const CERT_EXTENSION *ext,
                  subjectName->rgAltEntry[i].pwszDNSName))
                     matches = TRUE;
             }
+#endif
         }
         LocalFree(subjectName);
     }
