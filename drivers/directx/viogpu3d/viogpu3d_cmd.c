@@ -346,6 +346,77 @@ VioGpu3dBuildCreateBlob(
 }
 
 int
+VioGpu3dBuildGetDisplayInfo(VIRTIO_GPU_CTRL_HDR *Cmd)
+{
+    if (Cmd == NULL)
+        return 0;
+
+    VioGpu3dZero(Cmd, sizeof(*Cmd));
+    Cmd->Type = VIRTIO_GPU_CMD_GET_DISPLAY_INFO;
+    return 1;
+}
+
+int
+VioGpu3dBuildAttachBackingSingle(
+    VIRTIO_GPU_ATTACH_BACKING_SINGLE *Cmd,
+    uint32_t ResourceId,
+    uint64_t PhysAddr,
+    uint32_t Length)
+{
+    if (Cmd == NULL || ResourceId == 0 || PhysAddr == 0 || Length == 0)
+        return 0;
+
+    VioGpu3dZero(Cmd, sizeof(*Cmd));
+    Cmd->Attach.Hdr.Type = VIRTIO_GPU_CMD_RESOURCE_ATTACH_BACKING;
+    Cmd->Attach.ResourceId = ResourceId;
+    Cmd->Attach.NrEntries = 1u;
+    Cmd->Entry.Addr = PhysAddr;
+    Cmd->Entry.Length = Length;
+    return 1;
+}
+
+int
+VioGpu3dBuildResourceUnref(
+    VIRTIO_GPU_RESOURCE_UNREF *Cmd,
+    uint32_t ResourceId)
+{
+    if (Cmd == NULL || ResourceId == 0)
+        return 0;
+
+    VioGpu3dZero(Cmd, sizeof(*Cmd));
+    Cmd->Hdr.Type = VIRTIO_GPU_CMD_RESOURCE_UNREF;
+    Cmd->ResourceId = ResourceId;
+    return 1;
+}
+
+int
+VioGpu3dExtractDisplayMode(
+    const VIRTIO_GPU_RESP_DISPLAY_INFO *Resp,
+    uint32_t ScanoutId,
+    uint32_t *WidthOut,
+    uint32_t *HeightOut)
+{
+    const VIRTIO_GPU_DISPLAY_ONE *Mode;
+
+    if (Resp == NULL || WidthOut == NULL || HeightOut == NULL)
+        return 0;
+    if (ScanoutId >= VIRTIO_GPU_MAX_SCANOUTS)
+        return 0;
+    if (Resp->Hdr.Type != VIRTIO_GPU_RESP_OK_DISPLAY_INFO)
+        return 0;
+
+    Mode = &Resp->Pmodes[ScanoutId];
+    if (!Mode->Enabled || Mode->Rect.Width == 0 || Mode->Rect.Height == 0)
+        return 0;
+    if (Mode->Rect.Width > 16384u || Mode->Rect.Height > 16384u)
+        return 0;
+
+    *WidthOut = Mode->Rect.Width;
+    *HeightOut = Mode->Rect.Height;
+    return 1;
+}
+
+int
 VioGpu3dValidateResponse(
     const VIRTIO_GPU_CTRL_HDR *Resp,
     uint32_t ExpectedType)

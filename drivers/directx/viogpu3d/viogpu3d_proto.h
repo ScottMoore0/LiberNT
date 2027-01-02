@@ -208,6 +208,12 @@ typedef struct _VIRTIO_GPU_RESOURCE_ATTACH_BACKING
     uint32_t NrEntries;
 } VIRTIO_GPU_RESOURCE_ATTACH_BACKING;
 
+typedef struct _VIRTIO_GPU_ATTACH_BACKING_SINGLE
+{
+    VIRTIO_GPU_RESOURCE_ATTACH_BACKING Attach;
+    VIRTIO_GPU_MEM_ENTRY Entry;
+} VIRTIO_GPU_ATTACH_BACKING_SINGLE;
+
 typedef struct _VIRTIO_GPU_GET_CAPSET_INFO
 {
     VIRTIO_GPU_CTRL_HDR Hdr;
@@ -405,6 +411,24 @@ int VioGpu3dBuildCreateBlob(
     uint64_t BlobId,
     uint64_t Size,
     uint32_t NrEntries);
+
+int VioGpu3dBuildGetDisplayInfo(VIRTIO_GPU_CTRL_HDR *Cmd);
+
+int VioGpu3dBuildAttachBackingSingle(
+    VIRTIO_GPU_ATTACH_BACKING_SINGLE *Cmd,
+    uint32_t ResourceId,
+    uint64_t PhysAddr,
+    uint32_t Length);
+
+int VioGpu3dBuildResourceUnref(
+    VIRTIO_GPU_RESOURCE_UNREF *Cmd,
+    uint32_t ResourceId);
+
+int VioGpu3dExtractDisplayMode(
+    const VIRTIO_GPU_RESP_DISPLAY_INFO *Resp,
+    uint32_t ScanoutId,
+    uint32_t *WidthOut,
+    uint32_t *HeightOut);
 
 int VioGpu3dValidateResponse(const VIRTIO_GPU_CTRL_HDR *Resp, uint32_t ExpectedType);
 

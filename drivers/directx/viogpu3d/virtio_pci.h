@@ -33,6 +33,33 @@
 #define VIOGPU_QUEUE_CURSOR         1U
 #define VIOGPU_RING_SIZE            64U
 
+#define VIRTIO_F_VERSION_1          (1ULL << 32)
+#define VIRTIO_F_VERSION_1_HI_BIT   1U
+
+#define VIRTIO_PCI_COMMON_DFSELECT  0x00U
+#define VIRTIO_PCI_COMMON_DF        0x04U
+#define VIRTIO_PCI_COMMON_GFSELECT  0x08U
+#define VIRTIO_PCI_COMMON_GF        0x0CU
+#define VIRTIO_PCI_COMMON_MSIX      0x10U
+#define VIRTIO_PCI_COMMON_NUMQ      0x12U
+#define VIRTIO_PCI_COMMON_STATUS    0x14U
+#define VIRTIO_PCI_COMMON_CFGGEN    0x15U
+#define VIRTIO_PCI_COMMON_Q_SELECT  0x16U
+#define VIRTIO_PCI_COMMON_Q_SIZE    0x18U
+#define VIRTIO_PCI_COMMON_Q_MSIX    0x1AU
+#define VIRTIO_PCI_COMMON_Q_ENABLE  0x1CU
+#define VIRTIO_PCI_COMMON_Q_NOFF    0x1EU
+#define VIRTIO_PCI_COMMON_Q_DESCLO  0x20U
+#define VIRTIO_PCI_COMMON_Q_DESCHI  0x24U
+#define VIRTIO_PCI_COMMON_Q_AVAILLO 0x28U
+#define VIRTIO_PCI_COMMON_Q_AVAILHI 0x2CU
+#define VIRTIO_PCI_COMMON_Q_USEDLO  0x30U
+#define VIRTIO_PCI_COMMON_Q_USEDHI  0x34U
+#define VIRTIO_PCI_COMMON_MIN_LEN   0x38U
+
+#define VIRTIO_GPU_DEVCFG_NUM_SCANOUTS 0x08U
+#define VIRTIO_GPU_DEVCFG_NUM_CAPSETS  0x0CU
+
 #pragma pack(push, 1)
 typedef struct _VIRTIO_VRING_DESC
 {
@@ -92,6 +119,10 @@ typedef struct _VIOGPU_SPLIT_VQ
 } VIOGPU_SPLIT_VQ;
 
 int VirtioPciParseConfigCaps(const uint8_t *PciCfg, size_t CfgLen, VIRTIO_PCI_CAPS *Out);
+int VirtioPciReadBarAddress(const uint8_t *PciCfg, size_t CfgLen, uint8_t Bar,
+                            uint64_t *AddrOut, int *Is64BitOut);
+int VirtioVqComputeNotifyOffset(const VIRTIO_PCI_CAPS *Caps, uint16_t QueueNotifyOff,
+                                uint32_t *OffsetOut);
 int VirtioVqInit(VIOGPU_SPLIT_VQ *Vq, uint16_t Size);
 int VirtioVqSubmitReqResp(VIOGPU_SPLIT_VQ *Vq, uint64_t ReqPa, uint32_t ReqLen,
                           uint64_t RespPa, uint32_t RespLen, uint16_t *HeadOut);

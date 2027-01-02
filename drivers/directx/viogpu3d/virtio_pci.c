@@ -140,3 +140,67 @@ int VirtioVqCompleteOne(VIOGPU_SPLIT_VQ *Vq, uint16_t *HeadOut, uint32_t *Writte
     Vq->LastUsedIdx++;
     return 1;
 }
+
+int VirtioPciReadBarAddress(const uint8_t *PciCfg, size_t CfgLen, uint8_t Bar,
+                            uint64_t *AddrOut, int *Is64BitOut)
+{
+    uint32_t Lo;
+    uint32_t Hi = 0;
+    uint32_t Type;
+    uint64_t Addr;
+
+    if (!PciCfg || !AddrOut || Bar >= 6U || CfgLen < 0x28U)
+        return 0;
+
+    Lo = RdLe32(PciCfg + 0x10U + (size_t)Bar * 4U);
+    if ((Lo & 0x01U) != 0U)
+        return 0;
+
+    Type = (Lo >> 1U) & 0x03U;
+    if (Type == 0x02U)
+    {
+        if (Bar >= 5U)
+            return 0;
+        Hi = RdLe32(PciCfg + 0x10U + (size_t)(Bar + 1U) * 4U);
+        Addr = ((uint64_t)Hi << 32) | (uint64_t)(Lo & ~0x0FU);
+        if (Is64BitOut)
+            *Is64BitOut = 1;
+    }
+    else if (Type == 0x00U)
+    {
+        Addr = (uint64_t)(Lo & ~0x0FU);
+        if (Is64BitOut)
+            *Is64BitOut = 0;
+    }
+    else
+    {
+        return 0;
+    }
+
+    if (Addr == 0ULL)
+        return 0;
+
+    *AddrOut = Addr;
+    return 1;
+}
+
+int VirtioVqComputeNotifyOffset(const VIRTIO_PCI_CAPS *Caps, uint16_t QueueNotifyOff,
+                                uint32_t *OffsetOut)
+{
+    uint64_t Rel;
+    uint64_t Total;
+
+    if (!Caps || !OffsetOut || !Caps->NotifyCfg.Present || Caps->NotifyCfg.Length < 2U)
+        return 0;
+
+    Rel = (uint64_t)QueueNotifyOff * (uint64_t)Caps->NotifyOffMultiplier;
+    if (Rel + 2ULL > (uint64_t)Caps->NotifyCfg.Length)
+        return 0;
+
+    Total = (uint64_t)Caps->NotifyCfg.Offset + Rel;
+    if (Total > 0xFFFFFFFFULL - 2ULL)
+        return 0;
+
+    *OffsetOut = (uint32_t)Total;
+    return 1;
+}
