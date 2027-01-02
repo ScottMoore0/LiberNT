@@ -86,5 +86,14 @@ int main(void)
     HOST_CHECK(MfCalculateUncompressedImageSize(MF_FOURCC('A','Y','U','V'), 0x7FFFFFFFU, 2U, 32, 3, &Size) == MF_IMG_OVERFLOW);
     HOST_CHECK(Size == 0U);
 
+    HOST_CHECK(MfValidateBufferWrapperRange(16U, 0U, 0U) == 1);
+    HOST_CHECK(MfValidateBufferWrapperRange(16U, 0U, 16U) == 1);
+    HOST_CHECK(MfValidateBufferWrapperRange(16U, 4U, 12U) == 1);
+    HOST_CHECK(MfValidateBufferWrapperRange(16U, 16U, 0U) == 1);
+    HOST_CHECK(MfValidateBufferWrapperRange(16U, 17U, 0U) == 0);
+    HOST_CHECK(MfValidateBufferWrapperRange(16U, 4U, 13U) == 0);
+    HOST_CHECK(MfValidateBufferWrapperRange(16U, 0xFFFFFFF0U, 0x20U) == 0);
+    HOST_CHECK(MfValidateBufferWrapperRange(16U, 0xFFFFFFFFU, 1U) == 0);
+
     return HOST_CHECK_DONE();
 }

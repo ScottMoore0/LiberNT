@@ -22,6 +22,9 @@
 #include <malloc.h>
 
 #include "mfplat_private.h"
+#ifdef __LIBERNT__
+#include "codec_validate.h"
+#endif
 #include "rtworkq.h"
 
 #include "d3d11.h"
@@ -3206,7 +3209,7 @@ static HRESULT WINAPI wrapper_buffer_GetCurrentLength(IMFMediaBuffer *iface, DWO
     TRACE("%p, %p.\n", iface, current_length);
 
     if (!current_length)
-        return E_INVALIDARG;
+        return E_POINTER;
 
     *current_length = (DWORD)buffer->current_length;
     return S_OK;
@@ -3232,7 +3235,7 @@ static HRESULT WINAPI wrapper_buffer_GetMaxLength(IMFMediaBuffer *iface, DWORD *
     TRACE("%p, %p.\n", iface, max_length);
 
     if (!max_length)
-        return E_INVALIDARG;
+        return E_POINTER;
 
     *max_length = buffer->max_length;
     return S_OK;
@@ -3268,7 +3271,7 @@ HRESULT WINAPI MFCreateMediaBufferWrapper(IMFMediaBuffer *inner, DWORD offset, D
     {
         if (FAILED(hr = IMFMediaBuffer_GetMaxLength(inner, &inner_length)))
             return hr;
-        if ((DWORD)(offset + length) > inner_length)
+        if (!MfValidateBufferWrapperRange(inner_length, offset, length))
             return E_OUTOFMEMORY;
     }
 

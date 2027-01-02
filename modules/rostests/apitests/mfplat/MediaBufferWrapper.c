@@ -137,8 +137,10 @@ TestData(IMFMediaBuffer *Buffer)
     if (SUCCEEDED(hr))
         IMFMediaBuffer_Unlock(Wrapper);
 
-    trace("GetCurrentLength(NULL): 0x%lx, GetMaxLength(NULL): 0x%lx\n", IMFMediaBuffer_GetCurrentLength(Wrapper, NULL),
-          IMFMediaBuffer_GetMaxLength(Wrapper, NULL));
+    hr = IMFMediaBuffer_GetCurrentLength(Wrapper, NULL);
+    ok(hr == E_POINTER, "GetCurrentLength(NULL): 0x%lx\n", hr);
+    hr = IMFMediaBuffer_GetMaxLength(Wrapper, NULL);
+    ok(hr == E_POINTER, "GetMaxLength(NULL): 0x%lx\n", hr);
     hr = IMFMediaBuffer_SetCurrentLength(Wrapper, 7);
     ok(hr == E_INVALIDARG, "SetCurrentLength beyond the maximum: 0x%lx\n", hr);
     ok(IMFMediaBuffer_SetCurrentLength(Wrapper, 3) == S_OK, "SetCurrentLength(3) failed\n");

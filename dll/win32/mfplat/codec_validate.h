@@ -67,6 +67,11 @@ int MfCalculateUncompressedImageSize(uint32_t FourCC,
                                      uint8_t Bpp,
                                      uint8_t Alignment,
                                      uint32_t *SizeOut);
+#if defined(__LIBERNT__) || defined(LIBERNT_HOST_TEST)
+int MfValidateBufferWrapperRange(uint32_t InnerLength,
+                                 uint32_t Offset,
+                                 uint32_t Length);
+#endif
 #endif
 
 #ifdef __cplusplus
