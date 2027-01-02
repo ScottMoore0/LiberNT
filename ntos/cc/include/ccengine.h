@@ -52,6 +52,7 @@ typedef struct _CC_SLOT
 
 typedef struct _CC_LEAF
 {
+    USHORT DirtySlotMask;
     CC_SLOT Slot[CC_LEAF_SLOTS];
 } CC_LEAF, *PCC_LEAF;
 

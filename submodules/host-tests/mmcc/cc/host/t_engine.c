@@ -224,6 +224,61 @@ TestDirtyMarkAllocationFailure(void)
     FileDestroy(&File);
 }
 
+
+static
+void
+TestDirtyLeafSkip(void)
+{
+    TEST_FILE File;
+    CC_CACHE Cache;
+    CC_MAP Map;
+    UCHAR Page[PAGE_SIZE];
+    MOVE_CONTEXT Move;
+    ULONG Flushed;
+    ULONG i;
+    const ULONG64 TailOffset = 64ULL * MB - PAGE_SIZE;
+
+    memset(Page, 0x5A, sizeof(Page));
+    FileCreate(&File, 64 * MB);
+    CHECK(CcCacheInitialize(&Cache, 64, 4096) == STATUS_SUCCESS);
+    CcMapInitialize(&Map, &Cache, &File.Ops, &File, File.Size, File.Size, File.Size);
+
+    /* Allocate all 16 leaves (256 views across 64 MiB) then flush clean */
+    for (i = 0; i < 64; i++)
+    {
+        Move.Buffer = Page;
+        Move.BaseOffset = (ULONG64)i * MB;
+        CHECK(CcCopyRange(&Map, (ULONG64)i * MB, PAGE_SIZE, TRUE, MoveFromBuffer, &Move, NULL) == STATUS_SUCCESS);
+    }
+    CHECK(CcDirtyFlush(&Map, 0, (ULONG64)-1, ~0u, &Flushed) == STATUS_SUCCESS);
+    CHECK(Map.DirtyPages == 0);
+
+    /* Verify partial flush, error-restore, and repeated sparse tail flush */
+    Move.Buffer = Page;
+    Move.BaseOffset = TailOffset;
+    CHECK(CcCopyRange(&Map, TailOffset, PAGE_SIZE, TRUE, MoveFromBuffer, &Move, NULL) == STATUS_SUCCESS);
+    File.FlushFailuresLeft = 1;
+    CHECK(CcDirtyFlush(&Map, 0, (ULONG64)-1, ~0u, &Flushed) == STATUS_UNEXPECTED_IO_ERROR);
+    CHECK(Map.DirtyPages == 1);
+    CHECK(CcDirtyFlush(&Map, 0, (ULONG64)-1, ~0u, &Flushed) == STATUS_SUCCESS);
+    CHECK(Flushed == 1 && Map.DirtyPages == 0);
+
+    for (i = 0; i < 1000; i++)
+    {
+        Page[0] = (UCHAR)i;
+        Move.Buffer = Page;
+        Move.BaseOffset = TailOffset;
+        CHECK(CcCopyRange(&Map, TailOffset, PAGE_SIZE, TRUE, MoveFromBuffer, &Move, NULL) == STATUS_SUCCESS);
+        CHECK(CcDirtyFlush(&Map, 0, (ULONG64)-1, ~0u, &Flushed) == STATUS_SUCCESS);
+        CHECK(Flushed == 1 && Map.DirtyPages == 0);
+    }
+    CHECK(File.Disk[TailOffset] == (UCHAR)999);
+
+    CcMapUninitialize(&Map);
+    CcCacheUninitialize(&Cache);
+    FileDestroy(&File);
+}
+
 void
 TestDirty(void)
 {
@@ -343,6 +398,7 @@ TestDirty(void)
     free(Data);
 
     TestDirtyMarkAllocationFailure();
+    TestDirtyLeafSkip();
 }
 
 static
@@ -1376,7 +1432,7 @@ TestReadAhead(void)
     ULONG i;
 
     CcReadAheadInitialize(&State);
-    for (i = 0; i < 200; i++)
+    for (i = 0; i < 1000; i++)
     {
         if (CcReadAheadNote(&State, Position, 4096, 64 * MB, &Offset, &Length))
         {
@@ -1392,7 +1448,7 @@ TestReadAhead(void)
 
     CcReadAheadInitialize(&State);
     Triggers = 0;
-    for (i = 0; i < 200; i++)
+    for (i = 0; i < 1000; i++)
     {
         ULONG64 Seed = i * 7919 + 13;
 

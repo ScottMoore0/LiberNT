@@ -43,6 +43,74 @@ CcDirtySlotBits(
 }
 
 static
+VOID
+CcDirtyLeafMaskUpdate(
+    _Inout_ PCC_MAP Map,
+    _In_ ULONG64 Number,
+    _In_ BOOLEAN HasDirty)
+{
+    ULONG64 LeafIndex = Number >> CC_LEAF_SHIFT;
+    USHORT Bit = (USHORT)(1u << (Number & CC_LEAF_MASK));
+
+    if (LeafIndex < Map->LeafCount && Map->Leaf[LeafIndex] != NULL)
+    {
+        if (HasDirty)
+            Map->Leaf[LeafIndex]->DirtySlotMask |= Bit;
+        else
+            Map->Leaf[LeafIndex]->DirtySlotMask &= (USHORT)~Bit;
+    }
+}
+
+static
+ULONG64
+CcDirtyNextSlot(
+    _Inout_ PCC_MAP Map,
+    _In_ ULONG64 StartSlot,
+    _In_ ULONG64 Limit)
+{
+    ULONG64 LeafIndex;
+    ULONG64 EndLeaf;
+    ULONG SlotOffset;
+    KIRQL OldIrql;
+
+    if (StartSlot >= Limit)
+        return Limit;
+
+    CC_LOCK_ACQUIRE(&Map->IndexLock, &OldIrql);
+
+    EndLeaf = (Limit + CC_LEAF_SLOTS - 1) >> CC_LEAF_SHIFT;
+    if (EndLeaf > Map->LeafCount)
+        EndLeaf = Map->LeafCount;
+
+    LeafIndex = StartSlot >> CC_LEAF_SHIFT;
+    SlotOffset = (ULONG)(StartSlot & CC_LEAF_MASK);
+
+    for (; LeafIndex < EndLeaf; LeafIndex++, SlotOffset = 0)
+    {
+        PCC_LEAF Leaf = Map->Leaf[LeafIndex];
+        USHORT Mask;
+
+        if (Leaf == NULL)
+            continue;
+        Mask = (USHORT)(Leaf->DirtySlotMask & (USHORT)(~0u << SlotOffset));
+        if (Mask != 0)
+        {
+            ULONG Bit = 0;
+            ULONG64 Found;
+
+            while (((Mask >> Bit) & 1u) == 0)
+                Bit++;
+            Found = (LeafIndex << CC_LEAF_SHIFT) + Bit;
+            CC_LOCK_RELEASE(&Map->IndexLock, OldIrql);
+            return (Found < Limit) ? Found : Limit;
+        }
+    }
+
+    CC_LOCK_RELEASE(&Map->IndexLock, OldIrql);
+    return Limit;
+}
+
+static
 LONG64
 CcDirtyCount(
     _Inout_ PCC_MAP Map,
@@ -137,6 +205,8 @@ CcDirtyMarkBits(
         CC_ASSERT(Slot != NULL);
         Bits = CcDirtySlotBits(Number, FileOffset, End) & ~Slot->DirtyMap;
         Slot->DirtyMap |= Bits;
+        if (Slot->DirtyMap != 0)
+            CcDirtyLeafMaskUpdate(Map, Number, TRUE);
         Added += CC_POPCOUNT64(Bits);
     }
 
@@ -241,6 +311,8 @@ CcDirtyTake(
             Bits &= Bits - 1;
 
         Slot->DirtyMap &= ~Bits;
+        if (Slot->DirtyMap == 0)
+            CcDirtyLeafMaskUpdate(Map, Number, FALSE);
         Taken = (LONG64)CC_POPCOUNT64(Bits);
         if (Taken != 0)
             Before = CcDirtyCount(Map, -Taken);
@@ -277,6 +349,8 @@ CcDirtyRestore(
     {
         Restored = Bits & ~Slot->DirtyMap;
         Slot->DirtyMap |= Restored;
+        if (Slot->DirtyMap != 0)
+            CcDirtyLeafMaskUpdate(Map, Number, TRUE);
         if (Restored != 0)
             Before = CcDirtyCount(Map, (LONG64)CC_POPCOUNT64(Restored));
     }
@@ -439,9 +513,9 @@ CcDirtyFlushHeld(
     CC_ATOMIC_ADD32(&Map->FlushesInProgress, 1);
 
     Limit = CcDirtySlotLimit(Map, End);
-    for (Number = FileOffset >> CC_VIEW_SHIFT;
+    for (Number = CcDirtyNextSlot(Map, FileOffset >> CC_VIEW_SHIFT, Limit);
          Number < Limit && Flushed + Batch.Pages < MaximumPages && CC_ATOMIC_READ64(&Map->DirtyPages) > 0;
-         Number++)
+         Number = CcDirtyNextSlot(Map, Number + 1, Limit))
     {
         BOOLEAN Present;
         ULONG Remaining = MaximumPages - Flushed - Batch.Pages;
