@@ -1023,3 +1023,15 @@ endif()
 if(BUILD_TESTING)
     add_subdirectory(fuzz)
 endif()
+
+if(BUILD_TESTING)
+    add_subdirectory(bcrypt)
+endif()
+
+if(BUILD_TESTING)
+    add_subdirectory(user32)
+endif()
+
+if(BUILD_TESTING)
+    add_subdirectory(winhttp)
+endif()

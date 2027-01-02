@@ -39,7 +39,6 @@ static int host_wcscmp(const WCHAR *a, const WCHAR *b)
 #undef wcslen
 #include <hostcheck.h>
 
-unsigned int HostChecks, HostCheckFailures;
 
 HANDLE WsSockHeap = (HANDLE)(ULONG_PTR)1;
 static WSPROCESS g_ws_process;
@@ -177,7 +176,6 @@ int WSAAPI closesocket(SOCKET s) { (void)s; return 0; }
 char *WSAAPI inet_ntoa(struct in_addr in) { (void)in; return "127.0.0.1"; }
 struct servent *WSAAPI getservbyport(int p, const char *pr) { (void)p;(void)pr; return NULL; }
 int WSAAPI gethostname(char *n, int l) { (void)n;(void)l; return -1; }
-int __cdecl _snwprintf(wchar_t *b, size_t n, const wchar_t *f, ...) { (void)b;(void)n;(void)f; return 0; }
 INT WINAPI lstrlenW(LPCWSTR s) { return (INT)host_wcslen(s); }
 LPWSTR WSAAPI UnicodeDupFromAnsi(IN LPCSTR Ansi) { (void)Ansi; return NULL; }
 LPSTR WSAAPI AnsiDupFromUnicode(IN LPCWSTR Unicode) { (void)Unicode; return NULL; }

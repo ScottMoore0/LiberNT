@@ -67,7 +67,6 @@ static int host_wcsnicmp(const WCHAR *a, const WCHAR *b, size_t n)
 
 #include <hostcheck.h>
 
-unsigned int HostChecks, HostCheckFailures;
 
 /* Minimal Win32/RTL stubs for match_dns_to_subject_alt_name */
 static CERT_ALT_NAME_INFO *g_decoded_san = NULL;

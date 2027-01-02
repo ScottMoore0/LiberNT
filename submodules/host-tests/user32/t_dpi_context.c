@@ -11,7 +11,6 @@
 #include "subsystems/win/win32k/user/user32/misc/dpi.c"
 #include <hostcheck.h>
 
-unsigned int HostChecks, HostCheckFailures;
 
 static DWORD g_last_error = 0;
 static UINT g_system_dpi = 144;

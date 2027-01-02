@@ -69,7 +69,6 @@ static int host_wcsnicmp(const WCHAR *a, const WCHAR *b, size_t n)
 
 #include <hostcheck.h>
 
-unsigned int HostChecks, HostCheckFailures;
 
 VOID WINAPI SetLastError(DWORD err) { g_last_error = err; }
 DWORD WINAPI GetLastError(void) { return g_last_error; }

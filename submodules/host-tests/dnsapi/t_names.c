@@ -31,7 +31,6 @@ static WCHAR host_towupper(WCHAR ch)
 #include <stdlib.h>
 #include <string.h>
 
-unsigned int HostChecks, HostCheckFailures;
 
 ULONG __cdecl DbgPrintEx(ULONG c, ULONG l, PCCH f, ...) { (void)c;(void)l;(void)f; return 0; }
 

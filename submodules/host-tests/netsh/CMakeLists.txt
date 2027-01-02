@@ -3,4 +3,5 @@
 # PURPOSE:     Exercise the NetShell argument parser without registering a helper
 # COPYRIGHT:   Copyright 2026 LiberNT
 
-host_c_test(NAME netsh.tags SOURCE tags.c COMPONENT netsh)
+host_c_test(NAME netsh.tags SOURCE tags.c COMPONENT netsh
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/drivers/network/fwpkclnt)

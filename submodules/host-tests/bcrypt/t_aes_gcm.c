@@ -99,7 +99,6 @@ static int host_wcsicmp(const WCHAR *a, const WCHAR *b)
 
 #include <hostcheck.h>
 
-unsigned int HostChecks, HostCheckFailures;
 
 void WINAPI InitializeCriticalSection(CRITICAL_SECTION *cs) { memset(cs, 0, sizeof(*cs)); }
 void WINAPI DeleteCriticalSection(CRITICAL_SECTION *cs) { (void)cs; }
