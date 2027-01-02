@@ -5,6 +5,7 @@ add_library(ncrypt MODULE
     main.c
     protect.c
     tpm2_ksp.c
+    tpm2_policy_fido2.c
     ${CMAKE_CURRENT_BINARY_DIR}/ncrypt_stubs.c
     ${CMAKE_CURRENT_BINARY_DIR}/ncrypt.def)
 
