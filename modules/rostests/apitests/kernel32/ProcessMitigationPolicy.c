@@ -167,6 +167,19 @@ START_TEST(ProcessMitigationPolicy)
         return;
     }
 
+    /* Verify active ASLR flags cannot be cleared at runtime */
+    {
+        DWORD Aslr = GetPolicy(ProcessASLRPolicy);
+        if (Aslr != 0)
+        {
+            ok(SetPolicy(ProcessASLRPolicy, Aslr), "ASLR re-set 0x%lx failed %lu\n", Aslr, GetLastError());
+            SetLastError(0xdeadbeef);
+            ok(!SetPolicy(ProcessASLRPolicy, 0), "ASLR policy 0x%lx was cleared\n", Aslr);
+            ok(GetLastError() == ERROR_ACCESS_DENIED, "ASLR clear error %lu\n", GetLastError());
+            ok(GetPolicy(ProcessASLRPolicy) == Aslr, "ASLR policy changed to 0x%lx\n", GetPolicy(ProcessASLRPolicy));
+        }
+    }
+
     /* The policies cannot be lifted again, so each is set in a process of its own */
     GetModuleFileNameW(NULL, Application, ARRAYSIZE(Application));
     for (Index = 0; Index < ARRAYSIZE(Policies); Index++)

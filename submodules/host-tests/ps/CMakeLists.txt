@@ -5,3 +5,4 @@
 
 host_c_test(NAME ps.job_cpu_rate_control SOURCE t_job_cpu_rate_control.c COMPONENT ntoskrnl)
 host_c_test(NAME ps.job_notification_limits SOURCE t_job_notification_limits.c COMPONENT ntoskrnl)
+host_c_test(NAME ps.mitigation_policy SOURCE t_mitigation_policy.c COMPONENT ntoskrnl)

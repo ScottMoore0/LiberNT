@@ -1216,6 +1216,7 @@ PspSetExtendedMitigationPolicy(
 {
     const PSP_MITIGATION_LAYOUT *Layout;
     ULONG Current;
+    ULONG NewFlags;
 
     PAGED_CODE();
 
@@ -1228,17 +1229,19 @@ PspSetExtendedMitigationPolicy(
 
     PspLockMitigationPolicy();
 
-    /* Flags only the image or the creation options turn on are neither cleared nor set here */
-    Current = PsGetProcessMitigationPolicyFlags(Process, Policy) & Layout->RuntimeFlags;
-    Flags &= Layout->RuntimeFlags;
+    /* Check against the full active policy so image/creation bits cannot be silently cleared */
+    Current = PsGetProcessMitigationPolicyFlags(Process, Policy);
     if ((Current & ~Flags) != 0)
     {
         PspUnlockMitigationPolicy();
         return STATUS_ACCESS_DENIED;
     }
 
+    /* Only runtime-modifiable bits may be newly enabled here */
+    NewFlags = (Flags & ~Current) & Layout->RuntimeFlags;
+
     /* A process that already has win32k state can no longer have its win32k calls disallowed or audited */
-    if (Policy == PSP_SYSTEM_CALL_DISABLE_POLICY && ((Flags & ~Current) & 0x3) &&
+    if (Policy == PSP_SYSTEM_CALL_DISABLE_POLICY && (NewFlags & 0x3) &&
         ReadPointerAcquire((PVOID volatile *)&Process->Win32Process) != NULL)
     {
         PspUnlockMitigationPolicy();
@@ -1246,13 +1249,13 @@ PspSetExtendedMitigationPolicy(
     }
 
     /* Core sharing cannot be restricted here, which a caller is told rather than given a policy that does nothing */
-    if (Policy == PSP_SIDE_CHANNEL_ISOLATION_POLICY && ((Flags & ~Current) & 0x10))
+    if (Policy == PSP_SIDE_CHANNEL_ISOLATION_POLICY && (NewFlags & 0x10))
     {
         PspUnlockMitigationPolicy();
         return STATUS_NOT_SUPPORTED;
     }
 
-    PspStoreMitigationPolicy(Process, Policy, Flags & ~Current);
+    PspStoreMitigationPolicy(Process, Policy, NewFlags);
     PspUnlockMitigationPolicy();
 
     return STATUS_SUCCESS;
