@@ -36,6 +36,11 @@ int d3d12_validate_dxil_chunk(const uint8_t *chunk, uint32_t chunk_size, uint32_
  */
 int d3d12_validate_dxbc_program_chunk(const uint8_t *chunk, uint32_t chunk_size, uint32_t *size_dwords_out);
 
+int d3d12_validate_dxbc_container_header(const uint8_t *data, size_t byte_length, uint32_t *total_size_out);
+
+int d3d12_find_dxil_program_in_container(const uint8_t *container, uint32_t container_size,
+                                         uint32_t *program_offset_out, uint32_t *size_dwords_out);
+
 #ifdef __cplusplus
 }
 #endif

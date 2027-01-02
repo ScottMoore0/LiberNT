@@ -411,6 +411,7 @@ struct Native12ConvertedShader
     Native12ConvertedShader *next;
     UINT dxbc_size;
     const UINT *code;
+    UINT code_size;
     UINT size;
     BYTE data[1];
 };
@@ -431,21 +432,16 @@ static BOOL CALLBACK Native12LoadDxilconv(INIT_ONCE *, void *, void **)
     return TRUE;
 }
 
-static const UINT *Native12FindDxilProgram(const BYTE *data, UINT size)
+static const UINT *Native12FindDxilProgram(const BYTE *data, UINT size, UINT *dwords_out)
 {
-    if (size < 32 || Native12ReadDword(data) != 0x43425844) return NULL;
-    UINT chunks = Native12ReadDword(data + 28);
-    if (chunks > (size - 32) / 4) return NULL;
-    for (UINT i = 0; i < chunks; ++i)
-    {
-        UINT offset = Native12ReadDword(data + 32 + i * 4);
-        if (offset > size - 8) return NULL;
-        UINT tag = Native12ReadDword(data + offset), chunk_size = Native12ReadDword(data + offset + 4);
-        if (tag == 0x4c495844 && chunk_size <= size - offset - 8
-                && d3d12_validate_dxil_chunk(data + offset + 8, chunk_size, NULL))
-            return reinterpret_cast<const UINT *>(data + offset + 8);
-    }
-    return NULL;
+    uint32_t program_offset = 0;
+    uint32_t program_dwords = 0;
+
+    if (!d3d12_find_dxil_program_in_container(data, size, &program_offset, &program_dwords))
+        return NULL;
+    if (dwords_out)
+        *dwords_out = program_dwords;
+    return reinterpret_cast<const UINT *>(data + program_offset);
 }
 
 static Native12ConvertedShader *Native12FindConvertedShader(const BYTE *dxbc, UINT dxbc_size)
@@ -497,16 +493,19 @@ struct Native12ShaderCode
         static const GUID clsid = {0x4900391e, 0xb752, 0x4edd, {0xa8, 0x85, 0x6f, 0xb7, 0x6e, 0x25, 0xad, 0xdb}};
         static const GUID iid = {0x5f956ed5, 0x78d1, 0x4b15, {0x82, 0x47, 0xf7, 0x18, 0x76, 0x14, 0xa0, 0x41}};
         const BYTE *dxbc = static_cast<const BYTE *>(bytecode.pShaderBytecode);
-        UINT dxbc_size = Native12ReadDword(dxbc + 24);
+        uint32_t dxbc_size = 0;
         Native12DxbcConverter *converter = NULL;
         Native12ConvertedShader *entry, *existing;
         void *converted = NULL;
         UINT32 converted_size = 0;
+        UINT program_dwords = 0;
         WCHAR *diagnostics = NULL;
         const UINT *program;
         HRESULT hr;
 
         if (dxil || highest_shader_model < D3D_SHADER_MODEL_6_0) return S_OK;
+        if (!d3d12_validate_dxbc_container_header(dxbc, bytecode.BytecodeLength, &dxbc_size))
+            return E_INVALIDARG;
         InitOnceExecuteOnce(&Native12DxilconvOnce, Native12LoadDxilconv, NULL, NULL);
         if (!Native12DxilconvCreate) return S_OK;
 
@@ -516,6 +515,8 @@ struct Native12ShaderCode
         if (entry)
         {
             code = entry->code;
+            code_size = entry->code_size;
+            dxil = true;
             return S_OK;
         }
 
@@ -539,12 +540,13 @@ struct Native12ShaderCode
         memcpy(entry->data + entry->dxbc_size, converted, converted_size);
         entry->size = converted_size;
         CoTaskMemFree(converted);
-        if (!(program = Native12FindDxilProgram(entry->data + entry->dxbc_size, entry->size)))
+        if (!(program = Native12FindDxilProgram(entry->data + entry->dxbc_size, entry->size, &program_dwords)))
         {
             HeapFree(GetProcessHeap(), 0, entry);
             return E_FAIL;
         }
         entry->code = program;
+        entry->code_size = program_dwords;
 
         AcquireSRWLockExclusive(&Native12ConvertedLock);
         if ((existing = Native12FindConvertedShader(dxbc, dxbc_size)))
@@ -559,6 +561,8 @@ struct Native12ShaderCode
         }
         ReleaseSRWLockExclusive(&Native12ConvertedLock);
         code = entry->code;
+        code_size = entry->code_size;
+        dxil = true;
         return S_OK;
     }
 
