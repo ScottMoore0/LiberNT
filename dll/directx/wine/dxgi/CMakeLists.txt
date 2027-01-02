@@ -5,6 +5,7 @@ list(APPEND SOURCE
     duplication.c
     dxgi_main.c
     factory.c
+    hdr_colorspace_core.c
     output.c
     reactos.c
     status.c

@@ -9,6 +9,7 @@ extern void func_DxgiSurfaceLength(void);
 extern void func_EngineEvents(void);
 extern void func_FileByteStream(void);
 extern void func_H264Encoder(void);
+extern void func_ImageSize(void);
 extern void func_MediaBufferWrapper(void);
 extern void func_PluginControl(void);
 extern void func_ResolverFailure(void);
@@ -25,6 +26,7 @@ const struct test winetest_testlist[] =
     { "EngineEvents", func_EngineEvents },
     { "FileByteStream", func_FileByteStream },
     { "H264Encoder", func_H264Encoder },
+    { "ImageSize", func_ImageSize },
     { "MediaBufferWrapper", func_MediaBufferWrapper },
     { "PluginControl", func_PluginControl },
     { "ResolverFailure", func_ResolverFailure },

@@ -123,3 +123,152 @@ int MfCodecIsHwDecodeEligible(uint32_t CodecId, uint32_t Width, uint32_t Height,
         return (BitDepth == 8U || BitDepth == 10U) ? 1 : 0;
     return 0;
 }
+
+#if defined(__LIBERNT__) || defined(LIBERNT_HOST_TEST)
+
+const char *MfCodecGetFfmpegDecoderName(uint32_t CodecId)
+{
+    switch (CodecId)
+    {
+        case MF_CODEC_H264: return "h264";
+        case MF_CODEC_HEVC: return "hevc";
+        case MF_CODEC_AV1:  return "av1";
+        case MF_CODEC_VP9:  return "vp9";
+        case MF_CODEC_AAC:  return "aac";
+        case MF_CODEC_OPUS: return "opus";
+        default:            return NULL;
+    }
+}
+
+static int MfCheckedMulU64ToU32(uint64_t A, uint64_t B, uint32_t *Out)
+{
+    if (A != 0ULL && B > 0xFFFFFFFFULL / A)
+        return 0;
+    *Out = (uint32_t)(A * B);
+    return 1;
+}
+
+int MfCalculateUncompressedImageSize(uint32_t FourCC,
+                                     uint32_t Width,
+                                     uint32_t Height,
+                                     uint8_t Bpp,
+                                     uint8_t Alignment,
+                                     uint32_t *SizeOut)
+{
+    uint64_t AlignedWidth;
+    uint64_t Stride64;
+    uint64_t Bytes64;
+    uint32_t Result = 0U;
+
+    if (!SizeOut)
+        return MF_IMG_INVALID_ARG;
+    *SizeOut = 0U;
+
+    if (Width == 0U || Height == 0U)
+        return MF_IMG_INVALID_ARG;
+
+    switch (FourCC)
+    {
+        case MF_FOURCC('I','M','C','2'):
+        case MF_FOURCC('I','M','C','4'):
+        case MF_FOURCC('N','V','1','2'):
+        case MF_FOURCC('Y','V','1','2'):
+        case MF_FOURCC('I','4','2','0'):
+        case MF_FOURCC('I','Y','U','V'):
+        case MF_FOURCC('4','2','0','O'):
+        case MF_FOURCC('Y','4','1','P'):
+            AlignedWidth = ((uint64_t)Width + 1ULL) & ~1ULL;
+            /* Half of AlignedWidth is exact because AlignedWidth is even. */
+            if (!MfCheckedMulU64ToU32(AlignedWidth / 2ULL, 3ULL, &Result) ||
+                !MfCheckedMulU64ToU32((uint64_t)Result, (uint64_t)Height, &Result))
+                return MF_IMG_OVERFLOW;
+            *SizeOut = Result;
+            return MF_IMG_OK;
+
+        case MF_FOURCC('P','0','1','0'):
+        case MF_FOURCC('P','0','1','6'):
+            AlignedWidth = ((uint64_t)Width + 1ULL) & ~1ULL;
+            if (!MfCheckedMulU64ToU32(AlignedWidth, 3ULL, &Result) ||
+                !MfCheckedMulU64ToU32((uint64_t)Result, (uint64_t)Height, &Result))
+                return MF_IMG_OVERFLOW;
+            *SizeOut = Result;
+            return MF_IMG_OK;
+
+        case MF_FOURCC('I','4','2','2'):
+        case MF_FOURCC('P','2','0','8'):
+            AlignedWidth = ((uint64_t)Width + 1ULL) & ~1ULL;
+            if (!MfCheckedMulU64ToU32(AlignedWidth, 2ULL, &Result) ||
+                !MfCheckedMulU64ToU32((uint64_t)Result, (uint64_t)Height, &Result))
+                return MF_IMG_OVERFLOW;
+            *SizeOut = Result;
+            return MF_IMG_OK;
+
+        case MF_FOURCC('P','2','1','0'):
+        case MF_FOURCC('P','2','1','6'):
+        case MF_FOURCC('Y','2','1','0'):
+        case MF_FOURCC('Y','2','1','6'):
+            AlignedWidth = ((uint64_t)Width + 1ULL) & ~1ULL;
+            if (!MfCheckedMulU64ToU32(AlignedWidth, 4ULL, &Result) ||
+                !MfCheckedMulU64ToU32((uint64_t)Result, (uint64_t)Height, &Result))
+                return MF_IMG_OVERFLOW;
+            *SizeOut = Result;
+            return MF_IMG_OK;
+
+        case MF_FOURCC('I','4','4','4'):
+            if (!MfCheckedMulU64ToU32((uint64_t)Width, 3ULL, &Result) ||
+                !MfCheckedMulU64ToU32((uint64_t)Result, (uint64_t)Height, &Result))
+                return MF_IMG_OVERFLOW;
+            *SizeOut = Result;
+            return MF_IMG_OK;
+
+        case MF_FOURCC('N','V','1','1'):
+            AlignedWidth = ((uint64_t)Width + 3ULL) & ~3ULL;
+            if (!MfCheckedMulU64ToU32(AlignedWidth / 2ULL, 3ULL, &Result) ||
+                !MfCheckedMulU64ToU32((uint64_t)Result, (uint64_t)Height, &Result))
+                return MF_IMG_OVERFLOW;
+            *SizeOut = Result;
+            return MF_IMG_OK;
+
+        case MF_FOURCC('Y','U','Y','2'):
+        case MF_FOURCC('U','Y','V','Y'):
+        case MF_FOURCC('Y','V','Y','U'):
+            AlignedWidth = ((uint64_t)Width + 1ULL) & ~1ULL;
+            if (!MfCheckedMulU64ToU32(AlignedWidth, 2ULL, &Result) ||
+                !MfCheckedMulU64ToU32((uint64_t)Result, (uint64_t)Height, &Result))
+                return MF_IMG_OVERFLOW;
+            *SizeOut = Result;
+            return MF_IMG_OK;
+
+        case 50U: /* D3DFMT_L8 */
+        case 81U: /* D3DFMT_L16 */
+        case 80U: /* D3DFMT_D16 */
+            if (Bpp < 8U)
+                return MF_IMG_INVALID_ARG;
+            if (!MfCheckedMulU64ToU32((uint64_t)Width, (uint64_t)(Bpp / 8U), &Result) ||
+                !MfCheckedMulU64ToU32((uint64_t)Result, (uint64_t)Height, &Result))
+                return MF_IMG_OVERFLOW;
+            *SizeOut = Result;
+            return MF_IMG_OK;
+
+        default:
+            if (Bpp == 0U)
+                return MF_IMG_INVALID_ARG;
+            if (Bpp < 8U)
+            {
+                Bytes64 = ((uint64_t)Width * (uint64_t)Bpp + 31ULL) >> 3;
+                Stride64 = Bytes64 & ~3ULL;
+            }
+            else
+            {
+                Bytes64 = (uint64_t)Width * (uint64_t)(Bpp / 8U) + (uint64_t)Alignment;
+                Stride64 = Bytes64 & ~(uint64_t)Alignment;
+            }
+            if (Stride64 > 0xFFFFFFFFULL ||
+                !MfCheckedMulU64ToU32(Stride64, (uint64_t)Height, &Result))
+                return MF_IMG_OVERFLOW;
+            *SizeOut = Result;
+            return MF_IMG_OK;
+    }
+}
+
+#endif /* defined(__LIBERNT__) || defined(LIBERNT_HOST_TEST) */

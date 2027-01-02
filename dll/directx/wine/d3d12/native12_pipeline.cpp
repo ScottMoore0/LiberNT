@@ -8,6 +8,7 @@
 #include "native12.h"
 #include "native12_device.h"
 #include "native12_objects.h"
+#include "dxil_validate.h"
 #include <assert.h>
 #include "native12_viewid.h"
 
@@ -440,7 +441,8 @@ static const UINT *Native12FindDxilProgram(const BYTE *data, UINT size)
         UINT offset = Native12ReadDword(data + 32 + i * 4);
         if (offset > size - 8) return NULL;
         UINT tag = Native12ReadDword(data + offset), chunk_size = Native12ReadDword(data + offset + 4);
-        if (tag == 0x4c495844 && chunk_size >= 8 && chunk_size <= size - offset - 8)
+        if (tag == 0x4c495844 && chunk_size <= size - offset - 8
+                && d3d12_validate_dxil_chunk(data + offset + 8, chunk_size, NULL))
             return reinterpret_cast<const UINT *>(data + offset + 8);
     }
     return NULL;
@@ -575,12 +577,21 @@ struct Native12ShaderCode
             if (chunk_size > size - offset - 8) return E_INVALIDARG;
             const BYTE *chunk = data + offset + 8;
             HRESULT hr = S_OK;
-            if (tag == 0x52444853 || tag == 0x58454853 || tag == 0x4c495844)
+            if (tag == 0x4c495844)
             {
-                if (chunk_size < 8) return E_INVALIDARG;
+                uint32_t dwords = 0;
+                if (!d3d12_validate_dxil_chunk(chunk, chunk_size, &dwords)) return E_INVALIDARG;
                 code = reinterpret_cast<const UINT *>(chunk);
-                code_size = min(chunk_size / sizeof(UINT), code[1]);
-                dxil = tag == 0x4c495844;
+                code_size = dwords;
+                dxil = true;
+            }
+            else if (tag == 0x52444853 || tag == 0x58454853)
+            {
+                uint32_t dwords = 0;
+                if (!d3d12_validate_dxbc_program_chunk(chunk, chunk_size, &dwords)) return E_INVALIDARG;
+                code = reinterpret_cast<const UINT *>(chunk);
+                code_size = dwords;
+                dxil = false;
             }
             else if (tag == 0x4e475349 || tag == 0x31475349) hr = input.Read(chunk, chunk_size, tag);
             else if (tag == 0x4e47534f || tag == 0x3147534f || tag == 0x3547534f)

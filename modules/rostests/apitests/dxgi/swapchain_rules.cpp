@@ -299,8 +299,12 @@ static void TestMetadata(Setup &S)
         check_hr(Chain4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_HDR10, sizeof(Hdr10), NULL), E_INVALIDARG, "no HDR10 metadata");
         check_hr(Chain4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_HDR10PLUS, 72, Hdr10Plus), S_OK, "HDR10+ metadata");
         check_hr(Chain4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_HDR10PLUS, 71, Hdr10Plus), E_INVALIDARG, "short HDR10+ metadata");
+        check_hr(Chain4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_HDR10PLUS, 73, Hdr10Plus), E_INVALIDARG, "long HDR10+ metadata");
+        check_hr(Chain4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_HDR10PLUS, 72, NULL), E_INVALIDARG, "no HDR10+ metadata");
         check_hr(Chain4->SetHDRMetaData((DXGI_HDR_METADATA_TYPE)3, sizeof(Hdr10), &Hdr10), E_INVALIDARG, "unknown metadata");
         check_hr(Chain4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_NONE, sizeof(Hdr10), &Hdr10), E_INVALIDARG, "no type with data");
+        check_hr(Chain4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_NONE, 0, &Hdr10), E_INVALIDARG, "no type with pointer");
+        check_hr(Chain4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_NONE, sizeof(Hdr10), NULL), E_INVALIDARG, "no type with size");
         check_hr(Chain4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_NONE, 0, NULL), S_OK, "no metadata");
         check_hr(Chain4->Present(0, DXGI_PRESENT_ALLOW_TEARING), S_OK, "tearing present");
         check_hr(Chain4->Present(1, DXGI_PRESENT_ALLOW_TEARING), DXGI_ERROR_INVALID_CALL, "tearing with an interval");

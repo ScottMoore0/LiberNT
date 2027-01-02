@@ -31,6 +31,7 @@ extern void func_driver_parts(void);
 extern void func_evict_queued(void);
 extern void func_held_queue(void);
 extern void func_dred(void);
+extern void func_dxil_container(void);
 extern void func_emptyclient(void);
 extern void func_factory(void);
 extern void func_fencekill(void);
@@ -148,6 +149,7 @@ const struct test winetest_testlist[] =
     { "evict_queued", func_evict_queued },
     { "held_queue", func_held_queue },
     { "dred", func_dred },
+    { "dxil_container", func_dxil_container },
     { "emptyclient", func_emptyclient },
     { "factory", func_factory },
     { "fencekill", func_fencekill },

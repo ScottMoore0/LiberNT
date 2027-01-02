@@ -18,6 +18,7 @@ add_library(mmdevapi MODULE
     propertystore.c
     propertyvalue.c
     reactos_devicetopology.c
+    signalpath_core.c
     mmdevapi.rc
     ${CMAKE_CURRENT_BINARY_DIR}/mmdevapi_stubs.c
     ${CMAKE_CURRENT_BINARY_DIR}/mmdevapi.def)

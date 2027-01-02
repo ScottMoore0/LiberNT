@@ -1,4 +1,5 @@
 @ stdcall OpenAdapter10_2(ptr)
 @ stdcall OpenAdapter12(ptr)
 @ stdcall VioGpuUmdSubmitFrame3D(ptr long long long long ptr)
+@ stdcall VioGpuUmdWaitFence3D(ptr int64 ptr)
 @ stdcall CloseAdapter12(ptr)

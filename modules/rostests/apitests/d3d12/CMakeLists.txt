@@ -22,6 +22,7 @@ list(APPEND SOURCE
     evict_queued.cpp
     held_queue.cpp
     dred.cpp
+    dxil_container.cpp
     emptyclient.cpp
     factory.cpp
     fencekill.cpp

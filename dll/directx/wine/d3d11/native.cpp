@@ -8624,7 +8624,7 @@ static HRESULT NativeCheckHdrMetadata(DXGI_HDR_METADATA_TYPE type, UINT size, co
     /* TODO: hand the metadata to a high dynamic range output; it is checked and dropped */
     switch (type)
     {
-        case DXGI_HDR_METADATA_TYPE_NONE: return size ? E_INVALIDARG : S_OK;
+        case DXGI_HDR_METADATA_TYPE_NONE: return (size || data) ? E_INVALIDARG : S_OK;
         case DXGI_HDR_METADATA_TYPE_HDR10: return size == sizeof(DXGI_HDR_METADATA_HDR10) && data ? S_OK : E_INVALIDARG;
         case DXGI_HDR_METADATA_TYPE_HDR10PLUS: return size == sizeof(DXGI_HDR_METADATA_HDR10PLUS) && data ? S_OK : E_INVALIDARG;
         default: return E_INVALIDARG;
