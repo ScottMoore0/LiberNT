@@ -58,5 +58,31 @@ int main(void)
     HOST_CHECK(VirtioVqCompleteOne(&Vq, &DoneHead, &DoneLen) == 1);
     HOST_CHECK(DoneHead == 0 && DoneLen == 24 && Vq.NumFree == 16);
 
+    {
+        uint64_t BarAddr = 0;
+        int Is64 = -1;
+        uint32_t NotifyOff = 0;
+
+        Put32(PciCfg + 0x10U, 0xFE000000U);
+        Put32(PciCfg + 0x14U, 0x0000C001U);
+        Put32(PciCfg + 0x20U, 0xFE80000CU);
+        Put32(PciCfg + 0x24U, 0x00000001U);
+
+        HOST_CHECK(VirtioPciReadBarAddress(PciCfg, sizeof(PciCfg), 0, &BarAddr, &Is64) == 1);
+        HOST_CHECK(BarAddr == 0xFE000000ULL && Is64 == 0);
+        HOST_CHECK(VirtioPciReadBarAddress(PciCfg, sizeof(PciCfg), 1, &BarAddr, &Is64) == 0);
+        HOST_CHECK(VirtioPciReadBarAddress(PciCfg, sizeof(PciCfg), 4, &BarAddr, &Is64) == 1);
+        HOST_CHECK(BarAddr == 0x00000001FE800000ULL && Is64 == 1);
+        HOST_CHECK(VirtioPciReadBarAddress(PciCfg, sizeof(PciCfg), 5, &BarAddr, &Is64) == 0);
+        Put32(PciCfg + 0x24U, 0xFE900004U);
+        HOST_CHECK(VirtioPciReadBarAddress(PciCfg, sizeof(PciCfg), 5, &BarAddr, &Is64) == 0);
+        HOST_CHECK(VirtioPciReadBarAddress(PciCfg, sizeof(PciCfg), 6, &BarAddr, &Is64) == 0);
+        HOST_CHECK(VirtioPciReadBarAddress(PciCfg, 0x20U, 0, &BarAddr, &Is64) == 0);
+
+        HOST_CHECK(VirtioVqComputeNotifyOffset(&Caps, 0, &NotifyOff) == 1 && NotifyOff == 0x1000U);
+        HOST_CHECK(VirtioVqComputeNotifyOffset(&Caps, 2, &NotifyOff) == 1 && NotifyOff == 0x1008U);
+        HOST_CHECK(VirtioVqComputeNotifyOffset(&Caps, 1024, &NotifyOff) == 0);
+    }
+
     HOST_CHECK_DONE();
 }

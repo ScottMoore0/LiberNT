@@ -113,6 +113,43 @@ TestCommands2DAnd3D(void)
     CHECK(VioGpu3dValidateResponse(&Resp, VIRTIO_GPU_RESP_OK_NODATA));
     Resp.Type = VIRTIO_GPU_RESP_ERR_INVALID_RESOURCE_ID;
     CHECK(!VioGpu3dValidateResponse(&Resp, 0));
+
+    {
+        VIRTIO_GPU_CTRL_HDR DispReq;
+        VIRTIO_GPU_ATTACH_BACKING_SINGLE Attach;
+        VIRTIO_GPU_RESOURCE_UNREF Unref;
+        VIRTIO_GPU_RESP_DISPLAY_INFO DispResp;
+        uint32_t W = 0, H = 0;
+
+        CHECK(sizeof(VIRTIO_GPU_ATTACH_BACKING_SINGLE) == 48);
+        CHECK(VioGpu3dBuildGetDisplayInfo(&DispReq));
+        CHECK(DispReq.Type == VIRTIO_GPU_CMD_GET_DISPLAY_INFO);
+        CHECK(!VioGpu3dBuildGetDisplayInfo(NULL));
+
+        CHECK(VioGpu3dBuildAttachBackingSingle(&Attach, 3, 0x80000000ULL, 1280u * 720u * 4u));
+        CHECK(Attach.Attach.Hdr.Type == VIRTIO_GPU_CMD_RESOURCE_ATTACH_BACKING);
+        CHECK(Attach.Attach.ResourceId == 3 && Attach.Attach.NrEntries == 1u);
+        CHECK(Attach.Entry.Addr == 0x80000000ULL && Attach.Entry.Length == 1280u * 720u * 4u);
+        CHECK(!VioGpu3dBuildAttachBackingSingle(&Attach, 0, 0x80000000ULL, 4096));
+        CHECK(!VioGpu3dBuildAttachBackingSingle(&Attach, 3, 0, 4096));
+        CHECK(!VioGpu3dBuildAttachBackingSingle(&Attach, 3, 0x80000000ULL, 0));
+
+        CHECK(VioGpu3dBuildResourceUnref(&Unref, 3));
+        CHECK(Unref.Hdr.Type == VIRTIO_GPU_CMD_RESOURCE_UNREF && Unref.ResourceId == 3);
+        CHECK(!VioGpu3dBuildResourceUnref(&Unref, 0));
+
+        memset(&DispResp, 0, sizeof(DispResp));
+        DispResp.Hdr.Type = VIRTIO_GPU_RESP_OK_DISPLAY_INFO;
+        DispResp.Pmodes[0].Enabled = 1;
+        DispResp.Pmodes[0].Rect.Width = 1280;
+        DispResp.Pmodes[0].Rect.Height = 720;
+        CHECK(VioGpu3dExtractDisplayMode(&DispResp, 0, &W, &H));
+        CHECK(W == 1280 && H == 720);
+        CHECK(!VioGpu3dExtractDisplayMode(&DispResp, 1, &W, &H));
+        CHECK(!VioGpu3dExtractDisplayMode(&DispResp, VIRTIO_GPU_MAX_SCANOUTS, &W, &H));
+        DispResp.Hdr.Type = VIRTIO_GPU_RESP_OK_NODATA;
+        CHECK(!VioGpu3dExtractDisplayMode(&DispResp, 0, &W, &H));
+    }
 }
 
 int

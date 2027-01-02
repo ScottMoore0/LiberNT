@@ -15,21 +15,53 @@
 #define VIOGPU3D_MAX_WIDTH          3840u
 #define VIOGPU3D_MAX_HEIGHT         2160u
 #define VIOGPU3D_SCANOUT_ID         0u
+#define VIOGPU3D_DMA_PAGES          4u
+#define VIOGPU3D_DMA_DESC_OFF       0x0000u
+#define VIOGPU3D_DMA_AVAIL_OFF      0x1000u
+#define VIOGPU3D_DMA_USED_OFF       0x2000u
+#define VIOGPU3D_DMA_REQ_OFF        0x3000u
+#define VIOGPU3D_DMA_RESP_OFF       0x3800u
+#define VIOGPU3D_DMA_BUF_MAX        0x0800u
+#define VIOGPU3D_POLL_LIMIT         200000u
+#define VIOGPU3D_MAX_BARS           6u
+#define VIOGPU3D_MAX_MEM_DESCS      12u
+
+typedef struct _VIOGPU3D_MEM_RANGE
+{
+    PHYSICAL_ADDRESS Start;
+    ULONG Length;
+} VIOGPU3D_MEM_RANGE;
 
 typedef struct _VIOGPU3D_CONTEXT
 {
-    PUCHAR MmioBase;
-    SIZE_T MmioLength;
+    PUCHAR BarVa[VIOGPU3D_MAX_BARS];
+    SIZE_T BarLen[VIOGPU3D_MAX_BARS];
+    PUCHAR CommonCfg;
+    PUCHAR NotifyBase;
+    PUCHAR DeviceCfg;
+    ULONG ControlNotifyOff;
+    PUCHAR DmaVa;
+    PHYSICAL_ADDRESS DmaPhys;
+    VIRTIO_VRING_DESC *VqDesc;
+    VIRTIO_VRING_AVAIL *VqAvail;
+    VIRTIO_VRING_USED *VqUsed;
+    PUCHAR ReqBuf;
+    PUCHAR RespBuf;
+    USHORT VqSize;
+    USHORT LastUsedIdx;
+    KSPIN_LOCK VqLock;
+    BOOLEAN HwReady;
     PHYSICAL_ADDRESS FrameBuffer;
     ULONGLONG FrameBufferLength;
     PVOID FrameBufferVa;
+    ULONG PreferredWidth;
+    ULONG PreferredHeight;
     ULONG Width;
     ULONG Height;
     ULONG Pitch;
     ULONG ScanoutResourceId;
     ULONG Context3dId;
     VIOGPU3D_CAPS Caps;
-    VIOGPU_SPLIT_VQ ControlVq;
     BOOLEAN DisplayEnabled;
 } VIOGPU3D_CONTEXT, *PVIOGPU3D_CONTEXT;
 
@@ -78,6 +110,297 @@ VioGpu3dAddMode(
     Config->ModeCount++;
 }
 
+static BOOLEAN
+VioGpu3dSubmitControlCmd(
+    _Inout_ PVIOGPU3D_CONTEXT Context,
+    _In_ const VOID *Req,
+    _In_ ULONG ReqLen,
+    _Out_writes_bytes_(RespLen) VOID *Resp,
+    _In_ ULONG RespLen)
+{
+    KIRQL OldIrql;
+    USHORT ExpectedUsed;
+    USHORT AvailSlot;
+    ULONG Poll;
+    BOOLEAN Completed = FALSE;
+
+    if (Context == NULL || !Context->HwReady || Req == NULL || Resp == NULL)
+        return FALSE;
+    if (ReqLen == 0 || ReqLen > VIOGPU3D_DMA_BUF_MAX || RespLen == 0 || RespLen > VIOGPU3D_DMA_BUF_MAX)
+        return FALSE;
+
+    KeAcquireSpinLock(&Context->VqLock, &OldIrql);
+
+    RtlCopyMemory(Context->ReqBuf, Req, ReqLen);
+    RtlZeroMemory(Context->RespBuf, RespLen);
+
+    Context->VqDesc[0].Addr = (uint64_t)(Context->DmaPhys.QuadPart + VIOGPU3D_DMA_REQ_OFF);
+    Context->VqDesc[0].Len = ReqLen;
+    Context->VqDesc[0].Flags = VRING_DESC_F_NEXT;
+    Context->VqDesc[0].Next = 1u;
+
+    Context->VqDesc[1].Addr = (uint64_t)(Context->DmaPhys.QuadPart + VIOGPU3D_DMA_RESP_OFF);
+    Context->VqDesc[1].Len = RespLen;
+    Context->VqDesc[1].Flags = VRING_DESC_F_WRITE;
+    Context->VqDesc[1].Next = 0u;
+
+    ExpectedUsed = (USHORT)(Context->LastUsedIdx + 1u);
+    AvailSlot = (USHORT)(Context->VqAvail->Idx & (Context->VqSize - 1u));
+    Context->VqAvail->Ring[AvailSlot] = 0u;
+    KeMemoryBarrier();
+    Context->VqAvail->Idx++;
+    KeMemoryBarrier();
+
+    WRITE_REGISTER_USHORT((PUSHORT)(Context->NotifyBase + Context->ControlNotifyOff),
+                          (USHORT)VIOGPU_QUEUE_CONTROL);
+
+    for (Poll = 0; Poll < VIOGPU3D_POLL_LIMIT; ++Poll)
+    {
+        KeMemoryBarrier();
+        if (*(volatile USHORT *)&Context->VqUsed->Idx != Context->LastUsedIdx)
+        {
+            Context->LastUsedIdx = ExpectedUsed;
+            Completed = TRUE;
+            break;
+        }
+        KeStallExecutionProcessor(10);
+    }
+
+    if (Completed)
+        RtlCopyMemory(Resp, Context->RespBuf, RespLen);
+
+    KeReleaseSpinLock(&Context->VqLock, OldIrql);
+    return Completed;
+}
+
+static BOOLEAN
+VioGpu3dMapCapBar(
+    _Inout_ PVIOGPU3D_CONTEXT Context,
+    _In_ const uint8_t *PciCfg,
+    _In_ const VIOGPU3D_MEM_RANGE *Ranges,
+    _In_ ULONG RangeCount,
+    _In_ const VIRTIO_PCI_CAP_LOC *Cap,
+    _Out_ PUCHAR *BaseOut)
+{
+    uint64_t BarPhys = 0;
+    int Is64 = 0;
+    ULONG NeededEnd;
+    ULONG i;
+    LONG Match = -1;
+
+    *BaseOut = NULL;
+    if (!Cap->Present || Cap->Bar >= VIOGPU3D_MAX_BARS || Cap->Length == 0)
+        return FALSE;
+    if ((ULONGLONG)Cap->Offset + Cap->Length > MAXULONG)
+        return FALSE;
+    NeededEnd = Cap->Offset + Cap->Length;
+
+    if (Context->BarVa[Cap->Bar] == NULL)
+    {
+        if (VirtioPciReadBarAddress(PciCfg, 256u, Cap->Bar, &BarPhys, &Is64))
+        {
+            for (i = 0; i < RangeCount; ++i)
+            {
+                if ((uint64_t)Ranges[i].Start.QuadPart == BarPhys && Ranges[i].Length >= NeededEnd)
+                {
+                    Match = (LONG)i;
+                    break;
+                }
+            }
+        }
+        if (Match < 0)
+        {
+            for (i = 0; i < RangeCount; ++i)
+            {
+                if (Ranges[i].Length >= NeededEnd)
+                {
+                    Match = (LONG)i;
+                    break;
+                }
+            }
+        }
+        if (Match < 0)
+            return FALSE;
+
+        Context->BarVa[Cap->Bar] = MmMapIoSpace(Ranges[Match].Start, Ranges[Match].Length, MmNonCached);
+        if (Context->BarVa[Cap->Bar] == NULL)
+            return FALSE;
+        Context->BarLen[Cap->Bar] = Ranges[Match].Length;
+    }
+
+    if (NeededEnd > Context->BarLen[Cap->Bar])
+        return FALSE;
+
+    *BaseOut = Context->BarVa[Cap->Bar];
+    return TRUE;
+}
+
+static BOOLEAN
+VioGpu3dInitVirtioPci(
+    _Inout_ PVIOGPU3D_CONTEXT Context,
+    _In_ PDXGK_INTERFACE DxgkInterface,
+    _In_ const VIOGPU3D_MEM_RANGE *Ranges,
+    _In_ ULONG RangeCount)
+{
+    uint8_t PciCfg[256];
+    ULONG BytesRead = 0;
+    VIRTIO_PCI_CAPS PciCaps;
+    PUCHAR CommonBar = NULL;
+    PUCHAR NotifyBar = NULL;
+    PUCHAR DeviceBar = NULL;
+    PHYSICAL_ADDRESS MaxPhys;
+    ULONG HostFeatLo, HostFeatHi;
+    ULONG GuestFeatLo, GuestFeatHi;
+    UCHAR StatusByte;
+    USHORT HwQueueSize;
+    USHORT QueueNotifyOff;
+    uint32_t NotifyOff = 0;
+    uint64_t DescPa, AvailPa, UsedPa;
+    ULONG NumScanouts = 1u;
+    ULONG NumCapsets = 0u;
+    USHORT PciCmd;
+    ULONG BytesWritten = 0;
+    VIRTIO_GPU_CTRL_HDR InfoReq;
+    VIRTIO_GPU_RESP_DISPLAY_INFO InfoResp;
+    uint32_t DispW = 0, DispH = 0;
+
+    if (DxgkInterface->DxgkCbReadDeviceSpace == NULL || RangeCount == 0)
+        return FALSE;
+
+    RtlZeroMemory(PciCfg, sizeof(PciCfg));
+    if (!NT_SUCCESS(DxgkInterface->DxgkCbReadDeviceSpace(DxgkInterface->DeviceHandle,
+                                                         DXGK_WHICHSPACE_CONFIG,
+                                                         PciCfg,
+                                                         0,
+                                                         sizeof(PciCfg),
+                                                         &BytesRead)) ||
+        BytesRead < 64u)
+    {
+        return FALSE;
+    }
+
+    PciCmd = (USHORT)((USHORT)PciCfg[0x04] | ((USHORT)PciCfg[0x05] << 8));
+    if ((PciCmd & 0x06u) != 0x06u && DxgkInterface->DxgkCbWriteDeviceSpace != NULL)
+    {
+        PciCmd |= 0x06u;
+        (VOID)DxgkInterface->DxgkCbWriteDeviceSpace(DxgkInterface->DeviceHandle,
+                                                    DXGK_WHICHSPACE_CONFIG,
+                                                    &PciCmd,
+                                                    0x04,
+                                                    sizeof(PciCmd),
+                                                    &BytesWritten);
+    }
+
+    if (!VirtioPciParseConfigCaps(PciCfg, BytesRead, &PciCaps))
+        return FALSE;
+    if (PciCaps.CommonCfg.Length < VIRTIO_PCI_COMMON_MIN_LEN)
+        return FALSE;
+
+    if (!VioGpu3dMapCapBar(Context, PciCfg, Ranges, RangeCount, &PciCaps.CommonCfg, &CommonBar))
+        return FALSE;
+    if (!VioGpu3dMapCapBar(Context, PciCfg, Ranges, RangeCount, &PciCaps.NotifyCfg, &NotifyBar))
+        return FALSE;
+
+    Context->CommonCfg = CommonBar + PciCaps.CommonCfg.Offset;
+    Context->NotifyBase = NotifyBar;
+    if (PciCaps.DeviceCfg.Present &&
+        VioGpu3dMapCapBar(Context, PciCfg, Ranges, RangeCount, &PciCaps.DeviceCfg, &DeviceBar))
+    {
+        Context->DeviceCfg = DeviceBar + PciCaps.DeviceCfg.Offset;
+    }
+
+    MaxPhys.QuadPart = MAXULONG64;
+    Context->DmaVa = MmAllocateContiguousMemory((SIZE_T)VIOGPU3D_DMA_PAGES * PAGE_SIZE, MaxPhys);
+    if (Context->DmaVa == NULL)
+        return FALSE;
+    RtlZeroMemory(Context->DmaVa, (SIZE_T)VIOGPU3D_DMA_PAGES * PAGE_SIZE);
+    Context->DmaPhys = MmGetPhysicalAddress(Context->DmaVa);
+    Context->VqDesc = (VIRTIO_VRING_DESC *)(Context->DmaVa + VIOGPU3D_DMA_DESC_OFF);
+    Context->VqAvail = (VIRTIO_VRING_AVAIL *)(Context->DmaVa + VIOGPU3D_DMA_AVAIL_OFF);
+    Context->VqUsed = (VIRTIO_VRING_USED *)(Context->DmaVa + VIOGPU3D_DMA_USED_OFF);
+    Context->ReqBuf = Context->DmaVa + VIOGPU3D_DMA_REQ_OFF;
+    Context->RespBuf = Context->DmaVa + VIOGPU3D_DMA_RESP_OFF;
+
+    WRITE_REGISTER_UCHAR(Context->CommonCfg + VIRTIO_PCI_COMMON_STATUS, 0u);
+    (VOID)READ_REGISTER_UCHAR(Context->CommonCfg + VIRTIO_PCI_COMMON_STATUS);
+
+    StatusByte = VIRTIO_STATUS_ACKNOWLEDGE | VIRTIO_STATUS_DRIVER;
+    WRITE_REGISTER_UCHAR(Context->CommonCfg + VIRTIO_PCI_COMMON_STATUS, StatusByte);
+
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_DFSELECT), 0u);
+    HostFeatLo = READ_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_DF));
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_DFSELECT), 1u);
+    HostFeatHi = READ_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_DF));
+
+    if ((HostFeatHi & VIRTIO_F_VERSION_1_HI_BIT) == 0u)
+        return FALSE;
+
+    GuestFeatLo = HostFeatLo & (ULONG)(VIRTIO_GPU_F_VIRGL | VIRTIO_GPU_F_EDID |
+                                       VIRTIO_GPU_F_RESOURCE_BLOB | VIRTIO_GPU_F_CONTEXT_INIT);
+    GuestFeatHi = VIRTIO_F_VERSION_1_HI_BIT;
+
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_GFSELECT), 0u);
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_GF), GuestFeatLo);
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_GFSELECT), 1u);
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_GF), GuestFeatHi);
+
+    StatusByte |= VIRTIO_STATUS_FEATURES_OK;
+    WRITE_REGISTER_UCHAR(Context->CommonCfg + VIRTIO_PCI_COMMON_STATUS, StatusByte);
+    if ((READ_REGISTER_UCHAR(Context->CommonCfg + VIRTIO_PCI_COMMON_STATUS) & VIRTIO_STATUS_FEATURES_OK) == 0u)
+        return FALSE;
+
+    WRITE_REGISTER_USHORT((PUSHORT)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_SELECT), (USHORT)VIOGPU_QUEUE_CONTROL);
+    HwQueueSize = READ_REGISTER_USHORT((PUSHORT)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_SIZE));
+    if (HwQueueSize < 2u)
+        return FALSE;
+    Context->VqSize = (HwQueueSize > VIOGPU_RING_SIZE) ? (USHORT)VIOGPU_RING_SIZE : HwQueueSize;
+    WRITE_REGISTER_USHORT((PUSHORT)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_SIZE), Context->VqSize);
+
+    QueueNotifyOff = READ_REGISTER_USHORT((PUSHORT)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_NOFF));
+    if (!VirtioVqComputeNotifyOffset(&PciCaps, QueueNotifyOff, &NotifyOff))
+        return FALSE;
+    if ((SIZE_T)NotifyOff + sizeof(USHORT) > Context->BarLen[PciCaps.NotifyCfg.Bar])
+        return FALSE;
+    Context->ControlNotifyOff = NotifyOff;
+
+    DescPa = (uint64_t)(Context->DmaPhys.QuadPart + VIOGPU3D_DMA_DESC_OFF);
+    AvailPa = (uint64_t)(Context->DmaPhys.QuadPart + VIOGPU3D_DMA_AVAIL_OFF);
+    UsedPa = (uint64_t)(Context->DmaPhys.QuadPart + VIOGPU3D_DMA_USED_OFF);
+
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_DESCLO), (ULONG)(DescPa & 0xFFFFFFFFULL));
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_DESCHI), (ULONG)(DescPa >> 32));
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_AVAILLO), (ULONG)(AvailPa & 0xFFFFFFFFULL));
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_AVAILHI), (ULONG)(AvailPa >> 32));
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_USEDLO), (ULONG)(UsedPa & 0xFFFFFFFFULL));
+    WRITE_REGISTER_ULONG((PULONG)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_USEDHI), (ULONG)(UsedPa >> 32));
+    WRITE_REGISTER_USHORT((PUSHORT)(Context->CommonCfg + VIRTIO_PCI_COMMON_Q_ENABLE), 1u);
+
+    StatusByte |= VIRTIO_STATUS_DRIVER_OK;
+    WRITE_REGISTER_UCHAR(Context->CommonCfg + VIRTIO_PCI_COMMON_STATUS, StatusByte);
+
+    if (Context->DeviceCfg != NULL && PciCaps.DeviceCfg.Length >= 16u)
+    {
+        NumScanouts = READ_REGISTER_ULONG((PULONG)(Context->DeviceCfg + VIRTIO_GPU_DEVCFG_NUM_SCANOUTS));
+        NumCapsets = READ_REGISTER_ULONG((PULONG)(Context->DeviceCfg + VIRTIO_GPU_DEVCFG_NUM_CAPSETS));
+        if (NumScanouts == 0u)
+            NumScanouts = 1u;
+    }
+
+    VioGpu3dCapsInit(&Context->Caps, (uint64_t)GuestFeatLo, NumScanouts, NumCapsets);
+    Context->LastUsedIdx = 0u;
+    Context->HwReady = TRUE;
+
+    if (VioGpu3dBuildGetDisplayInfo(&InfoReq) &&
+        VioGpu3dSubmitControlCmd(Context, &InfoReq, sizeof(InfoReq), &InfoResp, sizeof(InfoResp)) &&
+        VioGpu3dExtractDisplayMode(&InfoResp, VIOGPU3D_SCANOUT_ID, &DispW, &DispH))
+    {
+        Context->PreferredWidth = DispW;
+        Context->PreferredHeight = DispH;
+    }
+
+    return TRUE;
+}
+
 static NTSTATUS
 VioGpu3dConfigureScanout(
     _Inout_ PVIOGPU3D_CONTEXT Context,
@@ -85,18 +408,33 @@ VioGpu3dConfigureScanout(
     _In_ ULONG Height)
 {
     VIRTIO_GPU_RESOURCE_CREATE_2D CreateCmd;
+    VIRTIO_GPU_ATTACH_BACKING_SINGLE AttachCmd;
     VIRTIO_GPU_SET_SCANOUT ScanoutCmd;
+    VIRTIO_GPU_TRANSFER_TO_HOST_2D TransferCmd;
+    VIRTIO_GPU_RESOURCE_FLUSH FlushCmd;
+    VIRTIO_GPU_RESOURCE_UNREF UnrefCmd;
+    VIRTIO_GPU_CTRL_HDR Resp;
     ULONG ResourceId;
+    ULONG SurfaceBytes;
 
     if (!VioGpu3dModeFits(Context, Width, Height))
         return STATUS_GRAPHICS_INVALID_VIDEO_PRESENT_SOURCE_MODE;
 
+    SurfaceBytes = Width * Height * SOFTGPU_DISPLAY_BYTES_PER_PIXEL;
     ResourceId = VioGpu3dAllocResourceId(&Context->Caps);
     if (!VioGpu3dBuildCreate2D(&CreateCmd,
                                ResourceId,
                                VIRTIO_GPU_FORMAT_B8G8R8X8_UNORM,
                                Width,
                                Height))
+    {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    if (!VioGpu3dBuildAttachBackingSingle(&AttachCmd,
+                                          ResourceId,
+                                          (uint64_t)Context->FrameBuffer.QuadPart,
+                                          SurfaceBytes))
     {
         return STATUS_INVALID_PARAMETER;
     }
@@ -112,11 +450,52 @@ VioGpu3dConfigureScanout(
         return STATUS_INVALID_PARAMETER;
     }
 
+    if (Context->HwReady)
+    {
+        if (Context->ScanoutResourceId != 0)
+        {
+            VIRTIO_GPU_SET_SCANOUT DetachCmd;
+            RtlZeroMemory(&DetachCmd, sizeof(DetachCmd));
+            DetachCmd.Hdr.Type = VIRTIO_GPU_CMD_SET_SCANOUT;
+            DetachCmd.ScanoutId = VIOGPU3D_SCANOUT_ID;
+            DetachCmd.ResourceId = 0u;
+            (VOID)VioGpu3dSubmitControlCmd(Context, &DetachCmd, sizeof(DetachCmd), &Resp, sizeof(Resp));
+            if (VioGpu3dBuildResourceUnref(&UnrefCmd, Context->ScanoutResourceId))
+                (VOID)VioGpu3dSubmitControlCmd(Context, &UnrefCmd, sizeof(UnrefCmd), &Resp, sizeof(Resp));
+        }
+
+        if (!VioGpu3dSubmitControlCmd(Context, &CreateCmd, sizeof(CreateCmd), &Resp, sizeof(Resp)) ||
+            !VioGpu3dValidateResponse(&Resp, VIRTIO_GPU_RESP_OK_NODATA))
+        {
+            return STATUS_IO_DEVICE_ERROR;
+        }
+        if (!VioGpu3dSubmitControlCmd(Context, &AttachCmd, sizeof(AttachCmd), &Resp, sizeof(Resp)) ||
+            !VioGpu3dValidateResponse(&Resp, VIRTIO_GPU_RESP_OK_NODATA))
+        {
+            return STATUS_IO_DEVICE_ERROR;
+        }
+        if (!VioGpu3dSubmitControlCmd(Context, &ScanoutCmd, sizeof(ScanoutCmd), &Resp, sizeof(Resp)) ||
+            !VioGpu3dValidateResponse(&Resp, VIRTIO_GPU_RESP_OK_NODATA))
+        {
+            return STATUS_IO_DEVICE_ERROR;
+        }
+    }
+
     Context->ScanoutResourceId = ResourceId;
     Context->Width = Width;
     Context->Height = Height;
     Context->Pitch = Width * SOFTGPU_DISPLAY_BYTES_PER_PIXEL;
     Context->DisplayEnabled = TRUE;
+
+    if (Context->HwReady &&
+        VioGpu3dBuildTransfer2D(&TransferCmd, ResourceId, Width, Height, Context->Pitch,
+                                SOFTGPU_DISPLAY_BYTES_PER_PIXEL, 0, 0, Width, Height) &&
+        VioGpu3dBuildFlush(&FlushCmd, ResourceId, Width, Height, 0, 0, Width, Height))
+    {
+        (VOID)VioGpu3dSubmitControlCmd(Context, &TransferCmd, sizeof(TransferCmd), &Resp, sizeof(Resp));
+        (VOID)VioGpu3dSubmitControlCmd(Context, &FlushCmd, sizeof(FlushCmd), &Resp, sizeof(Resp));
+    }
+
     return STATUS_SUCCESS;
 }
 
@@ -137,13 +516,27 @@ static VOID
 VioGpu3dRelease(
     _In_ PVIOGPU3D_CONTEXT Context)
 {
+    ULONG i;
+
     if (Context == NULL)
         return;
 
+    if (Context->HwReady && Context->CommonCfg != NULL)
+    {
+        WRITE_REGISTER_UCHAR(Context->CommonCfg + VIRTIO_PCI_COMMON_STATUS, 0u);
+        (VOID)READ_REGISTER_UCHAR(Context->CommonCfg + VIRTIO_PCI_COMMON_STATUS);
+        Context->HwReady = FALSE;
+    }
+
+    if (Context->DmaVa != NULL)
+        MmFreeContiguousMemory(Context->DmaVa);
     if (Context->FrameBufferVa != NULL)
         MmFreeContiguousMemory(Context->FrameBufferVa);
-    if (Context->MmioBase != NULL)
-        MmUnmapIoSpace(Context->MmioBase, Context->MmioLength);
+    for (i = 0; i < VIOGPU3D_MAX_BARS; ++i)
+    {
+        if (Context->BarVa[i] != NULL)
+            MmUnmapIoSpace(Context->BarVa[i], Context->BarLen[i]);
+    }
     ExFreePoolWithTag(Context, VIOGPU3D_TAG);
 }
 
@@ -155,51 +548,47 @@ VioGpu3dOpen(
     DXGK_DEVICE_INFO DeviceInfo;
     PCM_FULL_RESOURCE_DESCRIPTOR Full;
     PCM_PARTIAL_RESOURCE_DESCRIPTOR Desc;
-    PHYSICAL_ADDRESS MmioPhys;
+    VIOGPU3D_MEM_RANGE Ranges[VIOGPU3D_MAX_MEM_DESCS];
+    ULONG RangeCount = 0;
     PHYSICAL_ADDRESS MaxPhys;
     PVIOGPU3D_CONTEXT Context;
     ULONG FullIndex;
     ULONG Index;
     SIZE_T BackingBytes;
     VIRTIO_GPU_CTX_CREATE CtxCmd;
+    VIRTIO_GPU_CTRL_HDR Resp;
 
     *Opened = NULL;
     Context = ExAllocatePoolZero(NonPagedPool, sizeof(*Context), VIOGPU3D_TAG);
     if (Context == NULL)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    MmioPhys.QuadPart = 0;
+    KeInitializeSpinLock(&Context->VqLock);
+
     RtlZeroMemory(&DeviceInfo, sizeof(DeviceInfo));
     if (DxgkInterface->DxgkCbGetDeviceInformation != NULL &&
         NT_SUCCESS(DxgkInterface->DxgkCbGetDeviceInformation(DxgkInterface->DeviceHandle, &DeviceInfo)) &&
         DeviceInfo.TranslatedResourceList != NULL)
     {
+        Full = DeviceInfo.TranslatedResourceList->List;
         for (FullIndex = 0; FullIndex < DeviceInfo.TranslatedResourceList->Count; FullIndex++)
         {
-            Full = &DeviceInfo.TranslatedResourceList->List[FullIndex];
             for (Index = 0; Index < Full->PartialResourceList.Count; Index++)
             {
                 Desc = &Full->PartialResourceList.PartialDescriptors[Index];
-                if (Desc->Type == CmResourceTypeMemory && MmioPhys.QuadPart == 0 && Desc->u.Memory.Length >= PAGE_SIZE)
+                if (Desc->Type == CmResourceTypeMemory &&
+                    Desc->u.Memory.Length >= PAGE_SIZE &&
+                    RangeCount < VIOGPU3D_MAX_MEM_DESCS)
                 {
-                    MmioPhys = Desc->u.Memory.Start;
-                    Context->MmioLength = Desc->u.Memory.Length;
+                    Ranges[RangeCount].Start = Desc->u.Memory.Start;
+                    Ranges[RangeCount].Length = Desc->u.Memory.Length;
+                    RangeCount++;
                 }
             }
+            Full = (PCM_FULL_RESOURCE_DESCRIPTOR)&Full->PartialResourceList.PartialDescriptors[Full->PartialResourceList.Count];
         }
     }
 
-    if (MmioPhys.QuadPart != 0)
-    {
-        Context->MmioBase = MmMapIoSpace(MmioPhys, Context->MmioLength, MmNonCached);
-        if (Context->MmioBase == NULL)
-        {
-            VioGpu3dRelease(Context);
-            return STATUS_INSUFFICIENT_RESOURCES;
-        }
-    }
-
-    /* Allocate a contiguous backing store for guest-resident 2D/3D scanouts */
     BackingBytes = (SIZE_T)1920 * 1200 * SOFTGPU_DISPLAY_BYTES_PER_PIXEL;
     MaxPhys.QuadPart = MAXULONG64;
     Context->FrameBufferVa = MmAllocateContiguousMemory(BackingBytes, MaxPhys);
@@ -218,22 +607,29 @@ VioGpu3dOpen(
     Context->FrameBuffer = MmGetPhysicalAddress(Context->FrameBufferVa);
     Context->FrameBufferLength = BackingBytes;
 
-    (VOID)VirtioVqInit(&Context->ControlVq, VIOGPU_RING_SIZE);
-    VioGpu3dCapsInit(&Context->Caps,
-                     VIRTIO_GPU_F_VIRGL | VIRTIO_GPU_F_EDID | VIRTIO_GPU_F_RESOURCE_BLOB | VIRTIO_GPU_F_CONTEXT_INIT,
-                     1u,
-                     2u);
+    if (!VioGpu3dInitVirtioPci(Context, DxgkInterface, Ranges, RangeCount))
+    {
+        VioGpu3dCapsInit(&Context->Caps,
+                         VIRTIO_GPU_F_VIRGL | VIRTIO_GPU_F_EDID | VIRTIO_GPU_F_RESOURCE_BLOB | VIRTIO_GPU_F_CONTEXT_INIT,
+                         1u,
+                         2u);
+    }
 
     Context->Context3dId = VioGpu3dAllocContextId(&Context->Caps);
-    (VOID)VioGpu3dBuildCtxCreate(&CtxCmd,
-                                 Context->Context3dId,
-                                 VIRTIO_GPU_CAPSET_VIRGL2,
-                                 "LiberNT-WDDM32");
+    if (Context->HwReady && Context->Caps.HasVirgl &&
+        VioGpu3dBuildCtxCreate(&CtxCmd, Context->Context3dId, VIRTIO_GPU_CAPSET_VIRGL2, "LiberNT-WDDM32"))
+    {
+        (VOID)VioGpu3dSubmitControlCmd(Context, &CtxCmd, sizeof(CtxCmd), &Resp, sizeof(Resp));
+    }
 
-    DPRINT1("VIOGPU3D: initialized backing %I64u KB at 0x%I64x (features 0x%I64x, ctx %lu)\n",
+    DPRINT1("VIOGPU3D: hw=%u backing %I64u KB at 0x%I64x (features 0x%I64x, capsets %u, disp %lux%lu, ctx %lu)\n",
+            (unsigned)Context->HwReady,
             Context->FrameBufferLength / 1024,
             Context->FrameBuffer.QuadPart,
             Context->Caps.NegotiatedFeatures,
+            Context->Caps.NumCapsets,
+            Context->PreferredWidth,
+            Context->PreferredHeight,
             Context->Context3dId);
 
     *Opened = Context;
@@ -275,8 +671,10 @@ SoftGpuPlatformQueryStart(
         Device->PlatformContext = Context;
     }
 
-    PreferredWidth = VIOGPU3D_DEFAULT_WIDTH;
-    PreferredHeight = VIOGPU3D_DEFAULT_HEIGHT;
+    PreferredWidth = (Context->PreferredWidth != 0 && VioGpu3dModeFits(Context, Context->PreferredWidth, Context->PreferredHeight))
+        ? Context->PreferredWidth : VIOGPU3D_DEFAULT_WIDTH;
+    PreferredHeight = (Context->PreferredHeight != 0 && VioGpu3dModeFits(Context, Context->PreferredWidth, Context->PreferredHeight))
+        ? Context->PreferredHeight : VIOGPU3D_DEFAULT_HEIGHT;
     if (!VioGpu3dModeFits(Context, PreferredWidth, PreferredHeight))
         return STATUS_DEVICE_CONFIGURATION_ERROR;
 
@@ -402,6 +800,7 @@ SoftGpuPlatformScanoutWritten(
     PVIOGPU3D_CONTEXT Context;
     VIRTIO_GPU_TRANSFER_TO_HOST_2D TransferCmd;
     VIRTIO_GPU_RESOURCE_FLUSH FlushCmd;
+    VIRTIO_GPU_CTRL_HDR Resp;
     ULONG X, Y, W, H;
 
     if (Device == NULL || Device->PlatformContext == NULL || Rect == NULL)
@@ -424,13 +823,18 @@ SoftGpuPlatformScanoutWritten(
                                 Context->Height,
                                 Context->Pitch,
                                 SOFTGPU_DISPLAY_BYTES_PER_PIXEL,
-                                X, Y, W, H))
+                                X, Y, W, H) &&
+        VioGpu3dBuildFlush(&FlushCmd,
+                           Context->ScanoutResourceId,
+                           Context->Width,
+                           Context->Height,
+                           X, Y, W, H))
     {
-        (VOID)VioGpu3dBuildFlush(&FlushCmd,
-                                 Context->ScanoutResourceId,
-                                 Context->Width,
-                                 Context->Height,
-                                 X, Y, W, H);
+        if (Context->HwReady)
+        {
+            (VOID)VioGpu3dSubmitControlCmd(Context, &TransferCmd, sizeof(TransferCmd), &Resp, sizeof(Resp));
+            (VOID)VioGpu3dSubmitControlCmd(Context, &FlushCmd, sizeof(FlushCmd), &Resp, sizeof(Resp));
+        }
     }
 }
 
