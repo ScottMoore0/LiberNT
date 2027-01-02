@@ -85,3 +85,19 @@ int wgc_classify_display_id(uint64_t DisplayIdValue, int MonitorValid)
         return WGC_DISPLAY_MONITOR;
     return WGC_DISPLAY_INVALID;
 }
+
+int wgc_validate_frame_pool_params(int32_t BufferCount, int32_t Width, int32_t Height, int32_t PixelFormat)
+{
+    if (BufferCount < 1 || BufferCount > WGC_MAX_FRAME_POOL_BUFFERS)
+        return WGC_STATE_INVALID_ARG;
+    if (Width < 1 || Height < 1 || Width > WGC_MAX_FRAME_POOL_DIM || Height > WGC_MAX_FRAME_POOL_DIM)
+        return WGC_STATE_INVALID_ARG;
+    if (PixelFormat != WGC_PIXFMT_BGRA8 && PixelFormat != WGC_PIXFMT_RGBA16F)
+        return WGC_STATE_INVALID_ARG;
+    return WGC_STATE_OK;
+}
+
+int wgc_pool_can_add_handler(int PoolClosed)
+{
+    return PoolClosed ? WGC_STATE_CLOSED : WGC_STATE_OK;
+}
