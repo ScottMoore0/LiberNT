@@ -58,8 +58,8 @@ BOOL WINAPI DnsNameCompare_W( PCWSTR name1, PCWSTR name2 )
     p = name1 + lstrlenW( name1 ) - 1;
     q = name2 + lstrlenW( name2 ) - 1;
 
-    while (*p == '.' && p >= name1) p--;
-    while (*q == '.' && q >= name2) q--;
+    while (p >= name1 && *p == '.') p--;
+    while (q >= name2 && *q == '.') q--;
 
     if (p - name1 != q - name2) return FALSE;
 
@@ -131,7 +131,7 @@ DNS_STATUS WINAPI DnsValidateName_W( PCWSTR name, DNS_NAME_FORMAT format )
 
     if (!name) return ERROR_INVALID_NAME;
 
-    for (p = name, i = 0, j = 0; *p; p++, i++, j++)
+    for (p = name, i = 0, j = 0; *p; p++, i++)
     {
         if (*p == '.')
         {
@@ -139,12 +139,15 @@ DNS_STATUS WINAPI DnsValidateName_W( PCWSTR name, DNS_NAME_FORMAT format )
             state |= HAS_DOT;
             if (p[1] == '.') state |= HAS_DOT_DOT;
         }
-        else if (*p < '0' || *p > '9') state |= HAS_NON_NUMERIC;
-        else state |= HAS_NUMERIC;
+        else
+        {
+            j++;
+            if (j > 63) state |= HAS_LONG_LABEL;
+            if (*p < '0' || *p > '9') state |= HAS_NON_NUMERIC;
+            else state |= HAS_NUMERIC;
+        }
 
-        if (j > 62) state |= HAS_LONG_LABEL;
-
-        if (wcschr( invalid, *p )) state |= HAS_INVALID;
+        if (*p < ' ' || *p == 0x7f || wcschr( invalid, *p )) state |= HAS_INVALID;
         else if ((unsigned)*p > 127) state |= HAS_EXTENDED;
         else if (*p == ' ') state |= HAS_SPACE;
         else if (*p == '_') state |= HAS_UNDERSCORE;
@@ -207,7 +210,7 @@ DNS_STATUS WINAPI DnsValidateName_W( PCWSTR name, DNS_NAME_FORMAT format )
         if (!(state & HAS_NON_NUMERIC) && (state & HAS_NUMERIC))
             return ERROR_INVALID_NAME;
         if (name[0] != '*') return ERROR_INVALID_NAME;
-        if (name[1] && name[1] != '.')
+        if ((name[1] && name[1] != '.') || wcschr( name + 1, '*' ))
             return DNS_ERROR_INVALID_NAME_CHAR;
         if ((state & HAS_EXTENDED) ||
             (state & HAS_SPACE) ||
@@ -219,8 +222,10 @@ DNS_STATUS WINAPI DnsValidateName_W( PCWSTR name, DNS_NAME_FORMAT format )
         if (!(state & HAS_NON_NUMERIC) && (state & HAS_NUMERIC))
             return ERROR_INVALID_NAME;
         if (name[0] != '_') return ERROR_INVALID_NAME;
-        if ((state & HAS_UNDERSCORE) && !name[1])
+        if (!name[1] || name[1] == '.')
             return DNS_ERROR_NON_RFC_NAME;
+        if (state & HAS_ASTERISK)
+            return DNS_ERROR_INVALID_NAME_CHAR;
         if ((state & HAS_EXTENDED) ||
             (state & HAS_SPACE) ||
             (state & HAS_INVALID)) return ERROR_INVALID_NAME;
@@ -228,7 +233,7 @@ DNS_STATUS WINAPI DnsValidateName_W( PCWSTR name, DNS_NAME_FORMAT format )
     }
     default:
         DPRINT1( "unknown format: %d\n", format );
-        break;
+        return ERROR_INVALID_PARAMETER;
     }
     return ERROR_SUCCESS;
 }
