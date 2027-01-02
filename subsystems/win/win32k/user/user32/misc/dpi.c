@@ -382,6 +382,13 @@ WINAPI
 GetDpiFromDpiAwarenessContext(_In_ DPI_AWARENESS_CONTEXT Context)
 {
     UINT Value = GetNtUserDpiContext(Context, GetRawSystemDpi());
+
+    if (!IsValidNtUserDpiContext(Value, 0))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
     return NTUSER_DPI_CONTEXT_GET_DPI(Value);
 }
 
@@ -663,6 +670,11 @@ SystemParametersInfoForDpi(_In_ UINT Action, _In_ UINT Param, _Inout_opt_ PVOID 
         {
             PLOGFONTW LogFont = Data;
 
+            if (Param != sizeof(*LogFont))
+            {
+                SetLastError(ERROR_INVALID_PARAMETER);
+                return FALSE;
+            }
             if (!SystemParametersInfoW(Action, Param, Data, Flags))
                 return FALSE;
             ScaleLogFontForDpi(LogFont, SystemDpi, Dpi);
