@@ -178,4 +178,26 @@ uint32_t FwpEvaluateIpv4Stateful(const FWP_FILTER_TABLE *Table, FWP_CONNTRACK_TA
 extern FWP_FILTER_TABLE_V6 FwpkclntGlobalTableV6;
 uint32_t FwpkclntClassifyIpv6(const uint8_t *Packet, size_t Length, uint8_t Direction);
 
+
+#define IOCTL_FWPKCLNT_ADD_RULE_V6          0x001223D0U
+#define IOCTL_FWPKCLNT_CLEAR_RULES_V6       0x001223D4U
+#define IOCTL_FWPKCLNT_GET_CONNTRACK_STATS  0x001223D8U
+#define IOCTL_FWPKCLNT_EXPIRE_CONNTRACK     0x001223DCU
+
+typedef struct _FWP_CONNTRACK_STATS
+{
+    uint32_t ActiveFlows;
+    uint32_t ActiveRulesV6;
+    uint64_t TrackedOutbound;
+    uint64_t PermittedReturn;
+    uint64_t ExpiredFlows;
+} FWP_CONNTRACK_STATS;
+
+extern FWP_CONNTRACK_TABLE FwpkclntGlobalConntrack;
+int FwpkclntRegisterFilterV6(const FWP_FILTER_RULE_V6 *Rule, uint32_t *FilterIdOut);
+void FwpkclntClearFiltersV6(void);
+uint32_t FwpkclntClassifyIpv4Stateful(const uint8_t *Packet, size_t Length, uint8_t Direction, uint64_t NowTick);
+uint32_t FwpkclntExpireConntrack(uint64_t NowTick, uint64_t TimeoutTicks);
+void FwpkclntGetConntrackStats(FWP_CONNTRACK_STATS *StatsOut);
+
 #endif /* _FWPKCLNT_ENGINE_H_ */

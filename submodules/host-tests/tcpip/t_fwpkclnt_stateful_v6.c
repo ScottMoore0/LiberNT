@@ -152,6 +152,78 @@ int main(void)
     Len = BuildIpv6TcpWithHopExt(Pkt, SrcV6, DstV6, 45000U, 8080U, 0);
     CHECK(FwpEvaluateIpv6Packet(&T6, Pkt, Len, FWP_DIR_OUTBOUND) == FWP_ACTION_PERMIT);
 
+
+    {
+        FWP_FILTER_RULE OutRule;
+        FWP_FILTER_RULE InBlock;
+        FWP_FILTER_RULE_V6 RuleV6;
+        FWP_FILTER_STATS Stats;
+        FWP_CONNTRACK_STATS CtStats;
+        uint32_t RuleId = 0U;
+
+        FwpkclntClearFilters();
+        FwpkclntClearFiltersV6();
+        FwpTableInit(&FwpkclntGlobalTable, FWP_ACTION_BLOCK);
+
+        memset(&OutRule, 0, sizeof(OutRule));
+        OutRule.Action = FWP_ACTION_PERMIT;
+        OutRule.Direction = FWP_DIR_OUTBOUND;
+        OutRule.Protocol = 6U;
+        OutRule.DstPortMin = 443U;
+        OutRule.DstPortMax = 443U;
+        OutRule.Weight = 10ULL;
+        CHECK(FwpkclntRegisterFilter(&OutRule, &RuleId) == 1 && RuleId == 1U);
+
+        BuildIpv4Tcp(Pkt, 0x0A00020FU, 0x0A000202U, 51000U, 443U, FWP_TCP_FLAG_SYN);
+        Len = 40U;
+        CHECK(FwpkclntClassifyIpv4Stateful(Pkt, Len, FWP_DIR_OUTBOUND, 1000ULL) == FWP_ACTION_PERMIT);
+
+        BuildIpv4Tcp(Pkt, 0x0A000202U, 0x0A00020FU, 443U, 51000U, FWP_TCP_FLAG_SYN | FWP_TCP_FLAG_ACK);
+        Len = 40U;
+        CHECK(FwpkclntClassifyIpv4Stateful(Pkt, Len, FWP_DIR_INBOUND, 1010ULL) == FWP_ACTION_PERMIT);
+
+        FwpkclntGetStats(&Stats);
+        FwpkclntGetConntrackStats(&CtStats);
+        CHECK(Stats.PacketsEvaluated == 2ULL && Stats.PacketsPermitted == 2ULL && Stats.PacketsBlocked == 0ULL);
+        CHECK(CtStats.ActiveFlows == 1U && CtStats.TrackedOutbound == 1ULL && CtStats.PermittedReturn == 1ULL);
+
+        memset(&InBlock, 0, sizeof(InBlock));
+        InBlock.Action = FWP_ACTION_BLOCK;
+        InBlock.Direction = FWP_DIR_INBOUND;
+        InBlock.Protocol = 6U;
+        InBlock.DstPortMin = 51000U;
+        InBlock.DstPortMax = 51000U;
+        InBlock.Weight = 50ULL;
+        CHECK(FwpkclntRegisterFilter(&InBlock, &RuleId) == 1);
+        CHECK(FwpkclntClassifyIpv4Stateful(Pkt, Len, FWP_DIR_INBOUND, 1020ULL) == FWP_ACTION_BLOCK);
+        FwpkclntGetStats(&Stats);
+        CHECK(Stats.PacketsBlocked == 1ULL);
+
+        CHECK(FwpkclntExpireConntrack(2000ULL, 500ULL) == 1U);
+        FwpkclntGetConntrackStats(&CtStats);
+        CHECK(CtStats.ActiveFlows == 0U && CtStats.ExpiredFlows == 1ULL);
+
+        memset(&RuleV6, 0, sizeof(RuleV6));
+        RuleV6.Action = FWP_ACTION_BLOCK;
+        RuleV6.Direction = FWP_DIR_OUTBOUND;
+        RuleV6.Protocol = 6U;
+        RuleV6.DstPrefixLen = 48U;
+        memcpy(RuleV6.DstIpv6, NetV6, 16U);
+        RuleV6.DstPortMin = 8080U;
+        RuleV6.DstPortMax = 8080U;
+        RuleV6.Weight = 20ULL;
+        CHECK(FwpkclntRegisterFilterV6(&RuleV6, &RuleId) == 1 && RuleId == 1U);
+        FwpkclntGetConntrackStats(&CtStats);
+        CHECK(CtStats.ActiveRulesV6 == 1U);
+        Len = BuildIpv6TcpWithHopExt(Pkt, SrcV6, DstV6, 45000U, 8080U, 1);
+        CHECK(FwpkclntClassifyIpv6(Pkt, Len, FWP_DIR_OUTBOUND) == FWP_ACTION_BLOCK);
+        FwpkclntClearFiltersV6();
+        FwpkclntGetConntrackStats(&CtStats);
+        CHECK(CtStats.ActiveRulesV6 == 0U);
+        CHECK(FwpkclntClassifyIpv6(Pkt, Len, FWP_DIR_OUTBOUND) == FWP_ACTION_PERMIT);
+        FwpkclntClearFilters();
+    }
+
     if (Failures)
     {
         fprintf(stderr, "t_fwpkclnt_stateful_v6: %d failure(s)\n", Failures);
