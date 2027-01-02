@@ -63,7 +63,7 @@ FwpkclntClassifyIpv4Live(
 
     FwpkclntEnsureInit();
     KeAcquireSpinLock(&FwpkclntLock, &OldIrql);
-    Action = FwpkclntClassifyIpv4(Packet, Length, Direction);
+    Action = FwpkclntClassifyIpv4Stateful(Packet, Length, Direction, (uint64_t)KeQueryInterruptTime());
     KeReleaseSpinLock(&FwpkclntLock, OldIrql);
     return Action;
 }
@@ -159,6 +159,58 @@ FwpkclntControlRequest(
             KeReleaseSpinLock(&FwpkclntLock, OldIrql);
             *Information = sizeof(FWP_FILTER_STATS);
             return STATUS_SUCCESS;
+
+        case IOCTL_FWPKCLNT_ADD_RULE_V6:
+        {
+            FWP_FILTER_RULE_V6 RuleV6;
+            uint32_t Id = 0;
+
+            if (!Buffer || InLen < sizeof(FWP_FILTER_RULE_V6))
+                return STATUS_INVALID_PARAMETER;
+            RtlCopyMemory(&RuleV6, Buffer, sizeof(RuleV6));
+            KeAcquireSpinLock(&FwpkclntLock, &OldIrql);
+            Status = FwpkclntRegisterFilterV6(&RuleV6, &Id) ? STATUS_SUCCESS : STATUS_INSUFFICIENT_RESOURCES;
+            KeReleaseSpinLock(&FwpkclntLock, OldIrql);
+            if (NT_SUCCESS(Status) && OutLen >= sizeof(uint32_t))
+            {
+                *(uint32_t *)Buffer = Id;
+                *Information = sizeof(uint32_t);
+            }
+            return Status;
+        }
+
+        case IOCTL_FWPKCLNT_CLEAR_RULES_V6:
+            KeAcquireSpinLock(&FwpkclntLock, &OldIrql);
+            FwpkclntClearFiltersV6();
+            KeReleaseSpinLock(&FwpkclntLock, OldIrql);
+            return STATUS_SUCCESS;
+
+        case IOCTL_FWPKCLNT_GET_CONNTRACK_STATS:
+            if (!Buffer || OutLen < sizeof(FWP_CONNTRACK_STATS))
+                return STATUS_BUFFER_TOO_SMALL;
+            KeAcquireSpinLock(&FwpkclntLock, &OldIrql);
+            FwpkclntGetConntrackStats((FWP_CONNTRACK_STATS *)Buffer);
+            KeReleaseSpinLock(&FwpkclntLock, OldIrql);
+            *Information = sizeof(FWP_CONNTRACK_STATS);
+            return STATUS_SUCCESS;
+
+        case IOCTL_FWPKCLNT_EXPIRE_CONNTRACK:
+        {
+            uint64_t TimeoutTicks = 600000000ULL;
+            uint32_t Expired;
+
+            if (Buffer && InLen >= sizeof(uint64_t))
+                RtlCopyMemory(&TimeoutTicks, Buffer, sizeof(TimeoutTicks));
+            KeAcquireSpinLock(&FwpkclntLock, &OldIrql);
+            Expired = FwpkclntExpireConntrack((uint64_t)KeQueryInterruptTime(), TimeoutTicks);
+            KeReleaseSpinLock(&FwpkclntLock, OldIrql);
+            if (Buffer && OutLen >= sizeof(uint32_t))
+            {
+                *(uint32_t *)Buffer = Expired;
+                *Information = sizeof(uint32_t);
+            }
+            return STATUS_SUCCESS;
+        }
 
         default:
             return STATUS_INVALID_DEVICE_REQUEST;

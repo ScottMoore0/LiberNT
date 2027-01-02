@@ -187,6 +187,11 @@ uint32_t FwpEvaluateIpv4Packet(const FWP_FILTER_TABLE *Table, const uint8_t *Pac
     return FwpTableClassify(Table, &Meta, NULL);
 }
 
+FWP_CONNTRACK_TABLE FwpkclntGlobalConntrack = { 0U, { { 0 } } };
+static uint64_t FwpkclntTrackedOutbound = 0ULL;
+static uint64_t FwpkclntPermittedReturn = 0ULL;
+static uint64_t FwpkclntExpiredFlows = 0ULL;
+
 FWP_FILTER_TABLE FwpkclntGlobalTable = { 1U, FWP_ACTION_PERMIT, 0U, 0ULL, 0ULL, 0ULL, { { 0 } } };
 
 int FwpkclntRegisterFilter(const FWP_FILTER_RULE *Rule, uint32_t *FilterIdOut)
@@ -209,6 +214,10 @@ int FwpkclntRemoveFilterByName(const char *Name)
 void FwpkclntClearFilters(void)
 {
     FwpTableClear(&FwpkclntGlobalTable);
+    FwpConntrackInit(&FwpkclntGlobalConntrack);
+    FwpkclntTrackedOutbound = 0ULL;
+    FwpkclntPermittedReturn = 0ULL;
+    FwpkclntExpiredFlows = 0ULL;
 }
 
 uint32_t FwpkclntClassifyIpv4(const uint8_t *Packet, size_t Length, uint8_t Direction)
@@ -633,4 +642,86 @@ uint32_t FwpEvaluateIpv4Stateful(const FWP_FILTER_TABLE *Table, FWP_CONNTRACK_TA
     if (Direction == FWP_DIR_OUTBOUND && Action == FWP_ACTION_PERMIT && Ct != NULL)
         FwpConntrackTrackOutboundV4(Ct, &Meta, TcpFlags, NowTick);
     return Action;
+}
+
+
+int FwpkclntRegisterFilterV6(const FWP_FILTER_RULE_V6 *Rule, uint32_t *FilterIdOut)
+{
+    if (FwpkclntGlobalTableV6.NextId == 0U)
+        FwpTableV6Init(&FwpkclntGlobalTableV6, FWP_ACTION_PERMIT);
+    return FwpTableV6AddFilter(&FwpkclntGlobalTableV6, Rule, FilterIdOut);
+}
+
+void FwpkclntClearFiltersV6(void)
+{
+    FwpTableV6Init(&FwpkclntGlobalTableV6, FWP_ACTION_PERMIT);
+}
+
+uint32_t FwpkclntClassifyIpv4Stateful(const uint8_t *Packet, size_t Length, uint8_t Direction, uint64_t NowTick)
+{
+    FWP_PACKET_META Meta;
+    uint8_t TcpFlags = 0U;
+    uint32_t Action;
+    uint32_t MatchedId = 0U;
+
+    if (!Packet || Length < 20U)
+        return FWP_ACTION_PERMIT;
+
+    if (FwpkclntGlobalTable.NextId == 0U)
+        FwpTableInit(&FwpkclntGlobalTable, FWP_ACTION_PERMIT);
+
+    if (!FwpParseIpv4Packet(Packet, Length, Direction, &Meta))
+        return FwpkclntGlobalTable.DefaultAction;
+
+    if (Meta.Protocol == 6U)
+    {
+        size_t Ihl = (size_t)(Packet[0] & 0x0FU) * 4U;
+        if (Length >= Ihl + 14U)
+            TcpFlags = Packet[Ihl + 13U];
+    }
+
+    if (Direction == FWP_DIR_INBOUND)
+    {
+        Action = FwpTableClassify(&FwpkclntGlobalTable, &Meta, &MatchedId);
+        if (MatchedId == 0U &&
+            FwpConntrackMatchInboundV4(&FwpkclntGlobalConntrack, &Meta, TcpFlags, NowTick))
+        {
+            Action = FWP_ACTION_PERMIT;
+            FwpkclntPermittedReturn++;
+        }
+    }
+    else
+    {
+        Action = FwpTableClassify(&FwpkclntGlobalTable, &Meta, NULL);
+        if (Direction == FWP_DIR_OUTBOUND && Action == FWP_ACTION_PERMIT)
+        {
+            if (FwpConntrackTrackOutboundV4(&FwpkclntGlobalConntrack, &Meta, TcpFlags, NowTick))
+                FwpkclntTrackedOutbound++;
+        }
+    }
+
+    FwpkclntGlobalTable.PacketsEvaluated++;
+    if (Action == FWP_ACTION_BLOCK)
+        FwpkclntGlobalTable.PacketsBlocked++;
+    else
+        FwpkclntGlobalTable.PacketsPermitted++;
+    return Action;
+}
+
+uint32_t FwpkclntExpireConntrack(uint64_t NowTick, uint64_t TimeoutTicks)
+{
+    uint32_t Expired = FwpConntrackExpire(&FwpkclntGlobalConntrack, NowTick, TimeoutTicks);
+    FwpkclntExpiredFlows += (uint64_t)Expired;
+    return Expired;
+}
+
+void FwpkclntGetConntrackStats(FWP_CONNTRACK_STATS *StatsOut)
+{
+    if (!StatsOut)
+        return;
+    StatsOut->ActiveFlows = FwpkclntGlobalConntrack.ActiveCount;
+    StatsOut->ActiveRulesV6 = FwpkclntGlobalTableV6.ActiveCount;
+    StatsOut->TrackedOutbound = FwpkclntTrackedOutbound;
+    StatsOut->PermittedReturn = FwpkclntPermittedReturn;
+    StatsOut->ExpiredFlows = FwpkclntExpiredFlows;
 }
