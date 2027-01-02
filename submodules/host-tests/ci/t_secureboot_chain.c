@@ -11,6 +11,7 @@
 #include <libernt/ci.h>
 #include "sdk/lib/ci/authenticode.c"
 #include "sdk/lib/ci/secureboot.c"
+#include "ci_owner_fixtures.h"
 
 void *CiAllocate(size_t Count, size_t Size)
 {
@@ -196,6 +197,48 @@ int main(void)
         MEM_FILE BadMem = { Junk, sizeof(Junk) };
         CHECK(CiSbVerifyPeImage(&Policy, MemRead, &BadMem, sizeof(Junk), 1750000000ULL, NULL) == CI_SB_DENIED_BAD_PE,
               "reject non-PE image");
+    }
+
+
+    {
+        CI_SB_POLICY OwnerPol;
+        uint8_t SignedCopy[sizeof(SignedPeNoEku)];
+        unsigned char SignedDigest[32];
+        MEM_FILE SignedMem;
+        MEM_FILE BadEkuMem = { SignedPeBadEku, sizeof(SignedPeBadEku) };
+
+        CiSbPolicyInit(&OwnerPol);
+        EslSize = BuildEslX509(EslBuf, sizeof(EslBuf), OwnerDbRootNoEkuDer, sizeof(OwnerDbRootNoEkuDer));
+        CHECK(EslSize > 0U, "built owner db X509 ESL without EKU");
+        CHECK(CiSbLoadSignatureList(&OwnerPol, CI_SB_DB_ALLOWED, EslBuf, EslSize) == 1,
+              "enroll owner db X509 without EKU");
+
+        memcpy(SignedCopy, SignedPeNoEku, sizeof(SignedCopy));
+        SignedMem.Data = SignedCopy;
+        SignedMem.Size = sizeof(SignedCopy);
+        CHECK(CiSbVerifyPeImage(&OwnerPol, MemRead, &SignedMem, sizeof(SignedCopy), 1750000000ULL, SignedDigest) == CI_SB_ALLOWED_DB_CERT,
+              "owner db cert without EKU verifies signed PE");
+
+        CHECK(CiVerifyImageWithRoots(MemRead, &SignedMem, sizeof(SignedCopy), 1750000000ULL, NULL, 0) == 0,
+              "default Microsoft verification still rejects cert without EKU");
+
+        SignedCopy[0x205] ^= 0x01U;
+        CHECK(CiSbVerifyPeImage(&OwnerPol, MemRead, &SignedMem, sizeof(SignedCopy), 1750000000ULL, NULL) == CI_SB_DENIED_UNTRUSTED,
+              "1-bit tamper in signed PE rejected");
+        SignedCopy[0x205] ^= 0x01U;
+
+        EslSize = BuildEslSha256(EslBuf, sizeof(EslBuf), SignedDigest);
+        CHECK(CiSbLoadSignatureList(&OwnerPol, CI_SB_DB_FORBIDDEN, EslBuf, EslSize) == 1,
+              "enroll signed PE digest in dbx");
+        CHECK(CiSbVerifyPeImage(&OwnerPol, MemRead, &SignedMem, sizeof(SignedCopy), 1750000000ULL, NULL) == CI_SB_DENIED_REVOKED,
+              "dbx revocation overrides valid owner db cert");
+
+        CiSbPolicyInit(&OwnerPol);
+        EslSize = BuildEslX509(EslBuf, sizeof(EslBuf), OwnerDbRootBadEkuDer, sizeof(OwnerDbRootBadEkuDer));
+        CHECK(CiSbLoadSignatureList(&OwnerPol, CI_SB_DB_ALLOWED, EslBuf, EslSize) == 1,
+              "enroll owner db X509 with non-codesign EKU");
+        CHECK(CiSbVerifyPeImage(&OwnerPol, MemRead, &BadEkuMem, sizeof(SignedPeBadEku), 1750000000ULL, NULL) == CI_SB_DENIED_UNTRUSTED,
+              "cert with non-codesign EKU still rejected even in owner db");
     }
 
     printf("%d checks, %d failures\n", Checks, Failures);
