@@ -99,5 +99,54 @@ int main(void)
     WriteLe32(Buf + 4, 1U);
     HOST_CHECK(d3d12_validate_dxbc_program_chunk(Buf, 16U, &Dwords) == 0);
 
+    {
+        uint8_t Cont[128];
+        uint32_t Total = 0;
+        uint32_t Off = 0;
+        uint32_t Pw = 0;
+
+        memset(Cont, 0, sizeof(Cont));
+        WriteLe32(Cont + 0, 0x43425844U);
+        WriteLe32(Cont + 24, 80U);
+        WriteLe32(Cont + 28, 1U);
+        WriteLe32(Cont + 32, 40U);
+        WriteLe32(Cont + 40, D3D12_DXIL_MAGIC);
+        WriteLe32(Cont + 44, 32U);
+        BuildValidDxil(Cont + 48, 0x00050060U, 8U, D3D12_DXIL_MAGIC, 0x0100U, 16U, 8U, D3D12_LLVM_BITCODE_MAGIC);
+
+        HOST_CHECK(d3d12_validate_dxbc_container_header(Cont, 80U, &Total) == 1 && Total == 80U);
+        HOST_CHECK(d3d12_validate_dxbc_container_header(NULL, 80U, &Total) == 0);
+        HOST_CHECK(d3d12_validate_dxbc_container_header(Cont, 31U, &Total) == 0);
+        HOST_CHECK(d3d12_validate_dxbc_container_header(Cont, 79U, &Total) == 0);
+
+        HOST_CHECK(d3d12_find_dxil_program_in_container(Cont, 80U, &Off, &Pw) == 1);
+        HOST_CHECK(Off == 48U && Pw == 8U);
+
+        WriteLe32(Cont + 32, 76U);
+        WriteLe32(Cont + 76, D3D12_DXIL_MAGIC);
+        WriteLe32(Cont + 80, 32U);
+        BuildValidDxil(Cont + 84, 0x00050060U, 8U, D3D12_DXIL_MAGIC, 0x0100U, 16U, 8U, D3D12_LLVM_BITCODE_MAGIC);
+        HOST_CHECK(d3d12_find_dxil_program_in_container(Cont, 80U, &Off, &Pw) == 0);
+
+        WriteLe32(Cont + 32, 40U);
+        WriteLe32(Cont + 44, 64U);
+        HOST_CHECK(d3d12_find_dxil_program_in_container(Cont, 80U, &Off, &Pw) == 0);
+
+        WriteLe32(Cont + 44, 32U);
+        WriteLe32(Cont + 40, 0x52444853U);
+        HOST_CHECK(d3d12_find_dxil_program_in_container(Cont, 80U, &Off, &Pw) == 0);
+
+        WriteLe32(Cont + 40, D3D12_DXIL_MAGIC);
+        WriteLe32(Cont + 48 + 8, 0xBAD00000U);
+        HOST_CHECK(d3d12_find_dxil_program_in_container(Cont, 80U, &Off, &Pw) == 0);
+
+        WriteLe32(Cont + 28, 100U);
+        HOST_CHECK(d3d12_validate_dxbc_container_header(Cont, 80U, &Total) == 0);
+
+        WriteLe32(Cont + 28, 1U);
+        WriteLe32(Cont + 0, 0x11223344U);
+        HOST_CHECK(d3d12_validate_dxbc_container_header(Cont, 80U, &Total) == 0);
+    }
+
     return HOST_CHECK_DONE();
 }
