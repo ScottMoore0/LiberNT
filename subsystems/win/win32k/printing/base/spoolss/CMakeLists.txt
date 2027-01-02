@@ -13,6 +13,7 @@ list(APPEND SOURCE
     ports.c
     printerdata.c
     printerdrivers.c
+    builtin_print.c
     printers.c
     printprocessors.c
     printproviders.c
@@ -23,6 +24,7 @@ list(APPEND PCH_SKIP_SOURCE
     ipp_codec.c
     ipp_http.c
     pdf_writer.c
+    ipp_router.c
     ${CMAKE_CURRENT_BINARY_DIR}/spoolss_stubs.c)
 
 add_library(spoolss MODULE

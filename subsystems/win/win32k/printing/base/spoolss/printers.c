@@ -6,6 +6,7 @@
  */
 
 #include "precomp.h"
+#include "builtin_print.h"
 
 BOOL WINAPI
 AbortPrinter(HANDLE hPrinter)
@@ -180,6 +181,9 @@ ClosePrinter(HANDLE hPrinter)
         return FALSE;
     }
 
+    if (SpoolssBuiltinIsHandle(hPrinter))
+        return SpoolssBuiltinClosePrinter(hPrinter);
+
     SpoolerFindClosePrinterChangeNotification(hPrinter);
 
     // Call CloseHandle of the Print Provider.
@@ -218,6 +222,9 @@ EndDocPrinter(HANDLE hPrinter)
         return FALSE;
     }
 
+    if (SpoolssBuiltinIsHandle(hPrinter))
+        return SpoolssBuiltinEndDocPrinter(hPrinter);
+
     return pHandle->pPrintProvider->PrintProvider.fpEndDocPrinter(pHandle->hPrinter);
 }
 
@@ -232,6 +239,9 @@ EndPagePrinter(HANDLE hPrinter)
         SetLastError(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+
+    if (SpoolssBuiltinIsHandle(hPrinter))
+        return SpoolssBuiltinEndPagePrinter(hPrinter);
 
     return pHandle->pPrintProvider->PrintProvider.fpEndPagePrinter(pHandle->hPrinter);
 }
@@ -344,6 +354,9 @@ OpenPrinterW(PWSTR pPrinterName, PHANDLE phPrinter, PPRINTER_DEFAULTSW pDefault)
     PSPOOLSS_PRINTER_HANDLE pHandle;
     PSPOOLSS_PRINT_PROVIDER pPrintProvider;
 
+    if (SpoolssBuiltinOpenPrinterW(pPrinterName, phPrinter))
+        return TRUE;
+
     // Loop through all Print Providers to find one able to open this Printer.
     for (pEntry = PrintProviderList.Flink; pEntry != &PrintProviderList; pEntry = pEntry->Flink)
     {
@@ -443,6 +456,9 @@ StartDocPrinterW(HANDLE hPrinter, DWORD Level, PBYTE pDocInfo)
         return FALSE;
     }
 
+    if (SpoolssBuiltinIsHandle(hPrinter))
+        return SpoolssBuiltinStartDocPrinterW(hPrinter, Level, pDocInfo);
+
     return pHandle->pPrintProvider->PrintProvider.fpStartDocPrinter(pHandle->hPrinter, Level, pDocInfo);
 }
 
@@ -458,6 +474,9 @@ StartPagePrinter(HANDLE hPrinter)
         return FALSE;
     }
 
+    if (SpoolssBuiltinIsHandle(hPrinter))
+        return SpoolssBuiltinStartPagePrinter(hPrinter);
+
     return pHandle->pPrintProvider->PrintProvider.fpStartPagePrinter(pHandle->hPrinter);
 }
 
@@ -472,6 +491,9 @@ WritePrinter(HANDLE hPrinter, PVOID pBuf, DWORD cbBuf, PDWORD pcWritten)
         SetLastError(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+
+    if (SpoolssBuiltinIsHandle(hPrinter))
+        return SpoolssBuiltinWritePrinter(hPrinter, pBuf, cbBuf, pcWritten);
 
     return pHandle->pPrintProvider->PrintProvider.fpWritePrinter(pHandle->hPrinter, pBuf, cbBuf, pcWritten);
 }

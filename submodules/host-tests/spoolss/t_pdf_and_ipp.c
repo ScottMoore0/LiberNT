@@ -9,6 +9,7 @@
 #include <string.h>
 #include "subsystems/win/win32k/printing/base/spoolss/pdf_writer.c"
 #include "subsystems/win/win32k/printing/base/spoolss/ipp_codec.c"
+#include "subsystems/win/win32k/printing/base/spoolss/ipp_router.c"
 
 static int Failures = 0;
 
@@ -95,6 +96,41 @@ int main(void)
     /* Missing end-of-attributes tag or truncated attribute value rejected cleanly */
     CHECK(IppParseResponseAttributes(IppResp, Pos - 1U, &Attrs) == 0);
     CHECK(IppParseResponseAttributes(IppResp, 15U, &Attrs) == 0);
+
+
+    {
+        IPP_ENDPOINT Ep;
+        uint8_t JobBuf[4096];
+        size_t JobLen;
+
+        CHECK(SpoolssMatchBuiltinPrinter("Microsoft Print to PDF") == SPOOLSS_BUILTIN_PDF);
+        CHECK(SpoolssMatchBuiltinPrinter("libernt print to pdf") == SPOOLSS_BUILTIN_PDF);
+        CHECK(SpoolssMatchBuiltinPrinter("ipp://10.0.2.2:1631/ipp/print") == SPOOLSS_BUILTIN_IPP);
+        CHECK(SpoolssMatchBuiltinPrinter("http://10.0.2.2:1631/ipp/print") == SPOOLSS_BUILTIN_IPP);
+        CHECK(SpoolssMatchBuiltinPrinter("HP LaserJet") == SPOOLSS_BUILTIN_NONE);
+        CHECK(SpoolssMatchBuiltinPrinter(NULL) == SPOOLSS_BUILTIN_NONE);
+
+        CHECK(IppParsePrinterUri("ipp://10.0.2.2/ipp/print", &Ep) == 1);
+        CHECK(Ep.Port == 631U && strcmp(Ep.Host, "10.0.2.2") == 0 && strcmp(Ep.Path, "/ipp/print") == 0);
+        CHECK(IppParsePrinterUri("http://10.0.2.2:1631/printers/pdf", &Ep) == 1);
+        CHECK(Ep.Port == 1631U && strcmp(Ep.Host, "10.0.2.2") == 0 && strcmp(Ep.Path, "/printers/pdf") == 0);
+        CHECK(IppParsePrinterUri("ipp://10.0.2.2", &Ep) == 1 && strcmp(Ep.Path, "/ipp/print") == 0);
+        CHECK(IppParsePrinterUri("ipp://10.0.2.2:0/ipp/print", &Ep) == 0);
+        CHECK(IppParsePrinterUri("ipp://10.0.2.2:70000/ipp/print", &Ep) == 0);
+        CHECK(IppParsePrinterUri("ipp://10.0.2.2/ipp\r\nX-Inject: 1", &Ep) == 0);
+        CHECK(IppParsePrinterUri("ftp://10.0.2.2/ipp/print", &Ep) == 0);
+        CHECK(IppParsePrinterUri("ipp:///ipp/print", &Ep) == 0);
+
+        Pdf[0] = '%';
+        JobLen = IppBuildPrintJobPayload(7U, "ipp://10.0.2.2:1631/ipp/print", "TestJob",
+                                         "application/pdf", Pdf, PdfLen, JobBuf, sizeof(JobBuf));
+        CHECK(JobLen > PdfLen && memcmp(JobBuf + (JobLen - PdfLen), Pdf, PdfLen) == 0);
+        CHECK(JobBuf[2] == 0U && JobBuf[3] == (uint8_t)IPP_OP_PRINT_JOB);
+        CHECK(IppBuildPrintJobPayload(7U, "ipp://10.0.2.2:1631/ipp/print", "TestJob",
+                                      "application/pdf", Pdf, PdfLen, JobBuf, 32U) == 0U);
+        CHECK(IppBuildPrintJobPayload(7U, "ipp://10.0.2.2:1631/ipp/print", "TestJob",
+                                      "application/pdf", Pdf, 0U, JobBuf, sizeof(JobBuf)) == 0U);
+    }
 
     if (Failures)
     {
