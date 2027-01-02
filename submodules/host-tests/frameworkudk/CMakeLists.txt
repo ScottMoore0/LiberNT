@@ -17,3 +17,9 @@ host_c_test(NAME frameworkudk.xaml_controls SOURCE t_xaml_controls.c
             INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/windows.ui.xaml
             OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
             LIBS -fsanitize=address,undefined)
+
+host_c_test(NAME frameworkudk.xaml_islands SOURCE t_xaml_islands.c
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/windows.ui.xaml
+                     ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/microsoft.internal.frameworkudk.system
+            OPTIONS -fsanitize=address,undefined -fno-omit-frame-pointer
+            LIBS -fsanitize=address,undefined)

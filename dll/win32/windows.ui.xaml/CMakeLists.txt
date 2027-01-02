@@ -5,6 +5,8 @@ list(APPEND SOURCE
     xaml_tree.c
     # __LIBERNT__ WinUI 3 visual-tree control engines
     xaml_controls.c
+    # __LIBERNT__ XAML Islands and Composition backdrop/expressions
+    xaml_islands.c
     ${LIBERNT_SOURCE_DIR}/dll/win32/microsoft.internal.frameworkudk.system/pri_parser.c
     main.c)
 
