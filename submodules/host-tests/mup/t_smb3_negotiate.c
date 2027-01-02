@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "drivers/filesystems/mup/smb3_codec.c"
+#include "drivers/filesystems/mup/smb3_crypto.c"
 
 static int Failures = 0;
 
@@ -158,6 +159,77 @@ int main(void)
     CHECK(Smb3NormalizeUncPath("\\\\filesrv01\\", &Unc) == 0);
     /* Non-UNC rejected */
     CHECK(Smb3NormalizeUncPath("C:\\Windows\\System32", &Unc) == 0);
+
+
+    {
+        static const uint8_t GcmKey[16] = {
+            0xfe,0xff,0xe9,0x92,0x86,0x65,0x73,0x1c,0x6d,0x6a,0x8f,0x94,0x67,0x30,0x83,0x08
+        };
+        static const uint8_t GcmIv[12] = {
+            0xca,0xfe,0xba,0xbe,0xfa,0xce,0xdb,0xad,0xde,0xca,0xf8,0x88
+        };
+        static const uint8_t GcmAad[20] = {
+            0xfe,0xed,0xfa,0xce,0xde,0xad,0xbe,0xef,0xfe,0xed,0xfa,0xce,0xde,0xad,0xbe,0xef,
+            0xab,0xad,0xda,0xd2
+        };
+        static const uint8_t GcmPlain[60] = {
+            0xd9,0x31,0x32,0x25,0xf8,0x84,0x06,0xe5,0xa5,0x59,0x09,0xc5,0xaf,0xf5,0x26,0x9a,
+            0x86,0xa7,0xa9,0x53,0x15,0x34,0xf7,0xda,0x2e,0x4c,0x30,0x3d,0x8a,0x31,0x8a,0x72,
+            0x1c,0x3c,0x0c,0x95,0x95,0x68,0x09,0x53,0x2f,0xcf,0x0e,0x24,0x49,0xa6,0xb5,0x25,
+            0xb1,0x6a,0xed,0xf5,0xaa,0x0d,0xe6,0x57,0xba,0x63,0x7b,0x39
+        };
+        static const uint8_t GcmExpectedTag[16] = {
+            0x5b,0xc9,0x4f,0xbc,0x32,0x21,0xa5,0xdb,0x94,0xfa,0xe9,0x5a,0xe7,0x12,0x1a,0x47
+        };
+        static const uint8_t AbcSha512Head[8] = {
+            0xdd,0xaf,0x35,0xa1,0x93,0x61,0x7a,0xba
+        };
+        uint8_t Cipher[60], PlainOut[60], Tag[16], Hash[64];
+        uint8_t SessKey[16], Preauth[64], Wrapped[256], Unwrapped[256];
+        uint8_t Nonce12[12] = { 1,2,3,4,5,6,7,8,9,10,11,12 };
+        uint8_t Smb2Plain[80];
+        SMB3_SESSION_KEYS Keys;
+        size_t WrappedLen, UnwrappedLen;
+
+        Smb3Sha512((const uint8_t *)"abc", 3U, Hash);
+        CHECK(memcmp(Hash, AbcSha512Head, 8U) == 0);
+
+        Smb3Aes128GcmSeal(GcmKey, GcmIv, GcmAad, sizeof(GcmAad), GcmPlain, sizeof(GcmPlain), Cipher, Tag);
+        CHECK(memcmp(Tag, GcmExpectedTag, 16U) == 0);
+        CHECK(Smb3Aes128GcmOpen(GcmKey, GcmIv, GcmAad, sizeof(GcmAad), Cipher, sizeof(Cipher), Tag, PlainOut) == 1);
+        CHECK(memcmp(PlainOut, GcmPlain, sizeof(GcmPlain)) == 0);
+        Tag[0] ^= 0x01U;
+        CHECK(Smb3Aes128GcmOpen(GcmKey, GcmIv, GcmAad, sizeof(GcmAad), Cipher, sizeof(Cipher), Tag, PlainOut) == 0);
+
+        Smb3PreauthHashInit(Preauth);
+        Smb3PreauthHashUpdate(Preauth, (const uint8_t *)"NEGOTIATE_REQ", 13U);
+        Smb3PreauthHashUpdate(Preauth, (const uint8_t *)"NEGOTIATE_RSP", 13U);
+        memset(SessKey, 0x42, sizeof(SessKey));
+        CHECK(Smb3DeriveSessionKeys311(SessKey, Preauth, &Keys) == 1);
+        CHECK(memcmp(Keys.EncryptionKey, Keys.DecryptionKey, 16U) != 0);
+        CHECK(memcmp(Keys.SigningKey, Keys.EncryptionKey, 16U) != 0);
+        { static const uint8_t ExpC2S[16] = { 0x8c,0x6e,0xe8,0x25,0x02,0xaa,0x27,0xd1,0x16,0xfb,0x5d,0x3e,0x1a,0x3a,0xb8,0xc4 };
+          CHECK(memcmp(Keys.EncryptionKey, ExpC2S, 16U) == 0); }
+
+        memset(Smb2Plain, 0x5A, sizeof(Smb2Plain));
+        Smb2Plain[0] = 0xFEU; Smb2Plain[1] = 'S'; Smb2Plain[2] = 'M'; Smb2Plain[3] = 'B';
+        WrappedLen = Smb3EncryptTransformMessage(Keys.EncryptionKey, 0x1122334455667788ULL, Nonce12,
+                                                 Smb2Plain, sizeof(Smb2Plain), Wrapped, sizeof(Wrapped));
+        CHECK(WrappedLen == SMB2_TRANSFORM_HDR_SIZE + sizeof(Smb2Plain));
+        UnwrappedLen = Smb3DecryptTransformMessage(Keys.EncryptionKey, 0x1122334455667788ULL,
+                                                   Wrapped, WrappedLen, Unwrapped, sizeof(Unwrapped));
+        CHECK(UnwrappedLen == sizeof(Smb2Plain) && memcmp(Unwrapped, Smb2Plain, sizeof(Smb2Plain)) == 0);
+
+        CHECK(Smb3DecryptTransformMessage(Keys.EncryptionKey, 0x9999999999999999ULL,
+                                          Wrapped, WrappedLen, Unwrapped, sizeof(Unwrapped)) == 0);
+        Wrapped[SMB2_TRANSFORM_HDR_SIZE] ^= 0x01U;
+        CHECK(Smb3DecryptTransformMessage(Keys.EncryptionKey, 0x1122334455667788ULL,
+                                          Wrapped, WrappedLen, Unwrapped, sizeof(Unwrapped)) == 0);
+        Wrapped[SMB2_TRANSFORM_HDR_SIZE] ^= 0x01U;
+        Wrapped[44] ^= 0x01U;
+        CHECK(Smb3DecryptTransformMessage(Keys.EncryptionKey, 0x1122334455667788ULL,
+                                          Wrapped, WrappedLen, Unwrapped, sizeof(Unwrapped)) == 0);
+    }
 
     if (Failures)
     {
