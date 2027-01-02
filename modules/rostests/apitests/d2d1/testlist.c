@@ -13,6 +13,7 @@ extern void func_DrawTargets(void);
 extern void func_EffectDraw(void);
 extern void func_EffectGraph(void);
 extern void func_GradientStops(void);
+extern void func_ImageWorldBounds(void);
 extern void func_EffectImpl(void);
 extern void func_FillMesh(void);
 extern void func_GeometryOps(void);
@@ -41,6 +42,7 @@ const struct test winetest_testlist[] =
     { "EffectDraw", func_EffectDraw },
     { "EffectGraph", func_EffectGraph },
     { "GradientStops", func_GradientStops },
+    { "ImageWorldBounds", func_ImageWorldBounds },
     { "EffectImpl", func_EffectImpl },
     { "FillMesh", func_FillMesh },
     { "GeometryOps", func_GeometryOps },

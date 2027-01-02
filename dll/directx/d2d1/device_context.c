@@ -1484,9 +1484,40 @@ static HRESULT STDMETHODCALLTYPE d2d_device_context_GetImageLocalBounds(ID2D1Dev
 static HRESULT STDMETHODCALLTYPE d2d_device_context_GetImageWorldBounds(ID2D1DeviceContext6 *iface,
         ID2D1Image *image, D2D1_RECT_F *world_bounds)
 {
-    FIXME("iface %p, image %p, world_bounds %p stub!\n", iface, image, world_bounds);
+    struct d2d_device_context *context = impl_from_ID2D1DeviceContext(iface);
+    const D2D1_MATRIX_3X2_F *transform = &context->drawing_state.transform;
+    D2D1_RECT_F local_bounds;
+    D2D1_POINT_2F p;
+    HRESULT hr;
 
-    return E_NOTIMPL;
+    TRACE("iface %p, image %p, world_bounds %p.\n", iface, image, world_bounds);
+
+    if (!image || !world_bounds)
+        return E_INVALIDARG;
+
+    if (FAILED(hr = d2d_device_context_GetImageLocalBounds(iface, image, &local_bounds)))
+        return hr;
+
+    if (local_bounds.left > local_bounds.right || local_bounds.top > local_bounds.bottom)
+    {
+        *world_bounds = local_bounds;
+        return S_OK;
+    }
+
+    d2d_point_transform(&p, transform, local_bounds.left, local_bounds.top);
+    world_bounds->left = world_bounds->right = p.x;
+    world_bounds->top = world_bounds->bottom = p.y;
+
+    d2d_point_transform(&p, transform, local_bounds.right, local_bounds.top);
+    d2d_rect_expand(world_bounds, &p);
+
+    d2d_point_transform(&p, transform, local_bounds.left, local_bounds.bottom);
+    d2d_rect_expand(world_bounds, &p);
+
+    d2d_point_transform(&p, transform, local_bounds.right, local_bounds.bottom);
+    d2d_rect_expand(world_bounds, &p);
+
+    return S_OK;
 }
 
 static void STDMETHODCALLTYPE d2d_device_context_GetDevice(ID2D1DeviceContext6 *iface, ID2D1Device **device)
