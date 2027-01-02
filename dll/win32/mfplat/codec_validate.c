@@ -271,4 +271,18 @@ int MfCalculateUncompressedImageSize(uint32_t FourCC,
     }
 }
 
+
+#if defined(__LIBERNT__) || defined(LIBERNT_HOST_TEST)
+int MfValidateBufferWrapperRange(uint32_t InnerLength,
+                                 uint32_t Offset,
+                                 uint32_t Length)
+{
+    if (Offset > InnerLength)
+        return 0;
+    if (Length > InnerLength - Offset)
+        return 0;
+    return 1;
+}
+#endif
+
 #endif /* defined(__LIBERNT__) || defined(LIBERNT_HOST_TEST) */
