@@ -468,6 +468,12 @@ PspDeleteJob(
         Job->CpuRateControl = NULL;
     }
 
+    if (Job->NotificationInfo != NULL)
+    {
+        ExFreePoolWithTag(Job->NotificationInfo, TAG_EJOB);
+        Job->NotificationInfo = NULL;
+    }
+
     PspRundownPropertySet(&Job->PropertySet);
     ExDeleteResourceLite(&Job->JobLock);
 
@@ -1657,6 +1663,178 @@ PspSetJobCpuRateControl(
     return STATUS_SUCCESS;
 }
 
+static
+NTSTATUS
+PspValidateJobNotificationLimits(
+    _In_ const PSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION *Info)
+{
+    ULONG Flags = Info->LimitFlags;
+
+    if ((Flags & ~PSP_JOB_NOTIFICATION_LIMIT_VALID_FLAGS) != 0)
+        return STATUS_INVALID_PARAMETER;
+
+    if ((Flags & PSP_JOB_LIMIT_RATE_CONTROL) != 0)
+    {
+        if (Info->RateControlTolerance < PSP_JOB_TOLERANCE_LOW ||
+            Info->RateControlTolerance > PSP_JOB_TOLERANCE_HIGH)
+        {
+            return STATUS_INVALID_PARAMETER;
+        }
+
+        if (Info->RateControlToleranceInterval < PSP_JOB_TOLERANCE_INTERVAL_SHORT ||
+            Info->RateControlToleranceInterval > PSP_JOB_TOLERANCE_INTERVAL_LONG)
+        {
+            return STATUS_INVALID_PARAMETER;
+        }
+    }
+
+    return STATUS_SUCCESS;
+}
+
+static
+VOID
+PspQueryJobNotificationLimitsLocked(
+    _In_ PEJOB Job,
+    _Out_ PPSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION Info)
+{
+    PAGED_CODE();
+    ASSERT(ExIsResourceAcquiredSharedLite(&Job->JobLock));
+
+    RtlZeroMemory(Info, sizeof(*Info));
+    if (Job->NotificationInfo != NULL)
+    {
+        Info->IoReadBytesLimit = Job->NotificationInfo->IoReadBytesLimit;
+        Info->IoWriteBytesLimit = Job->NotificationInfo->IoWriteBytesLimit;
+        Info->PerJobUserTimeLimit = Job->NotificationInfo->PerJobUserTimeLimit;
+        Info->JobMemoryLimit = Job->NotificationInfo->JobMemoryLimit;
+        Info->RateControlTolerance = Job->NotificationInfo->RateControlTolerance;
+        Info->RateControlToleranceInterval = Job->NotificationInfo->RateControlToleranceInterval;
+        Info->LimitFlags = Job->NotificationInfo->LimitFlags;
+    }
+}
+
+static
+VOID
+PspQueryJobLimitViolationLocked(
+    _In_ PEJOB Job,
+    _Out_ PPSP_JOBOBJECT_LIMIT_VIOLATION_INFORMATION Info)
+{
+    PJOB_NOTIFICATION_INFORMATION Limits;
+    ULONGLONG CurrentMemory;
+
+    PAGED_CODE();
+    ASSERT(ExIsResourceAcquiredSharedLite(&Job->JobLock));
+
+    RtlZeroMemory(Info, sizeof(*Info));
+    Limits = Job->NotificationInfo;
+    if (Limits == NULL) return;
+
+    Info->LimitFlags = Limits->LimitFlags;
+    Info->IoReadBytes = Job->ReadTransferCount;
+    Info->IoReadBytesLimit = Limits->IoReadBytesLimit;
+    Info->IoWriteBytes = Job->WriteTransferCount;
+    Info->IoWriteBytesLimit = Limits->IoWriteBytesLimit;
+    Info->PerJobUserTime = Job->TotalUserTime;
+    Info->PerJobUserTimeLimit = Limits->PerJobUserTimeLimit;
+    CurrentMemory = Job->CurrentJobMemoryUsed << PAGE_SHIFT;
+    Info->JobMemory = CurrentMemory;
+    Info->JobMemoryLimit = Limits->JobMemoryLimit;
+    Info->RateControlToleranceLimit = Limits->RateControlTolerance;
+
+    if ((Limits->LimitFlags & PSP_JOB_LIMIT_JOB_READ_BYTES) != 0 &&
+        Job->ReadTransferCount >= Limits->IoReadBytesLimit)
+    {
+        Info->ViolationLimitFlags |= PSP_JOB_LIMIT_JOB_READ_BYTES;
+    }
+
+    if ((Limits->LimitFlags & PSP_JOB_LIMIT_JOB_WRITE_BYTES) != 0 &&
+        Job->WriteTransferCount >= Limits->IoWriteBytesLimit)
+    {
+        Info->ViolationLimitFlags |= PSP_JOB_LIMIT_JOB_WRITE_BYTES;
+    }
+
+    if ((Limits->LimitFlags & PSP_JOB_LIMIT_JOB_TIME) != 0 &&
+        Job->TotalUserTime.QuadPart >= Limits->PerJobUserTimeLimit.QuadPart)
+    {
+        Info->ViolationLimitFlags |= PSP_JOB_LIMIT_JOB_TIME;
+    }
+
+    if ((Limits->LimitFlags & PSP_JOB_LIMIT_JOB_MEMORY) != 0 &&
+        CurrentMemory >= Limits->JobMemoryLimit)
+    {
+        Info->ViolationLimitFlags |= PSP_JOB_LIMIT_JOB_MEMORY;
+    }
+}
+
+static
+NTSTATUS
+PspSetJobNotificationLimits(
+    _Inout_ PEJOB Job,
+    _In_ const PSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION *Info)
+{
+    PJOB_NOTIFICATION_INFORMATION NewInfo = NULL;
+    PJOB_NOTIFICATION_INFORMATION OldInfo = NULL;
+    NTSTATUS Status;
+
+    PAGED_CODE();
+
+    Status = PspValidateJobNotificationLimits(Info);
+    if (!NT_SUCCESS(Status)) return Status;
+
+    if (Info->LimitFlags != 0)
+    {
+        NewInfo = ExAllocatePoolZero(PagedPool, sizeof(*NewInfo), TAG_EJOB);
+        if (NewInfo == NULL) return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
+    KeEnterCriticalRegion();
+    ExAcquireResourceExclusiveLite(&Job->JobLock, TRUE);
+
+    if (Info->LimitFlags == 0)
+    {
+        OldInfo = Job->NotificationInfo;
+        Job->NotificationInfo = NULL;
+        Job->EffectiveNotificationLimitCount = 0;
+    }
+    else
+    {
+        if (Job->NotificationInfo == NULL)
+        {
+            Job->NotificationInfo = NewInfo;
+            NewInfo = NULL;
+        }
+        else
+        {
+            RtlZeroMemory(Job->NotificationInfo, sizeof(*Job->NotificationInfo));
+        }
+
+        Job->NotificationInfo->LimitFlags = Info->LimitFlags;
+        if ((Info->LimitFlags & PSP_JOB_LIMIT_JOB_READ_BYTES) != 0)
+            Job->NotificationInfo->IoReadBytesLimit = Info->IoReadBytesLimit;
+        if ((Info->LimitFlags & PSP_JOB_LIMIT_JOB_WRITE_BYTES) != 0)
+            Job->NotificationInfo->IoWriteBytesLimit = Info->IoWriteBytesLimit;
+        if ((Info->LimitFlags & PSP_JOB_LIMIT_JOB_TIME) != 0)
+            Job->NotificationInfo->PerJobUserTimeLimit = Info->PerJobUserTimeLimit;
+        if ((Info->LimitFlags & PSP_JOB_LIMIT_JOB_MEMORY) != 0)
+            Job->NotificationInfo->JobMemoryLimit = Info->JobMemoryLimit;
+        if ((Info->LimitFlags & PSP_JOB_LIMIT_RATE_CONTROL) != 0)
+        {
+            Job->NotificationInfo->RateControlTolerance = Info->RateControlTolerance;
+            Job->NotificationInfo->RateControlToleranceInterval = Info->RateControlToleranceInterval;
+        }
+
+        Job->EffectiveNotificationLimitCount = 1;
+    }
+
+    ExReleaseResourceLite(&Job->JobLock);
+    KeLeaveCriticalRegion();
+
+    if (OldInfo != NULL) ExFreePoolWithTag(OldInfo, TAG_EJOB);
+    if (NewInfo != NULL) ExFreePoolWithTag(NewInfo, TAG_EJOB);
+
+    return STATUS_SUCCESS;
+}
+
 NTSTATUS
 NTAPI
 NtQueryInformationJobObject(
@@ -1673,6 +1851,8 @@ NtQueryInformationJobObject(
     JOBOBJECT_END_OF_JOB_TIME_INFORMATION EndOfJob;
     JOBOBJECT_JOBSET_INFORMATION Set;
     PSP_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION CpuRateControl;
+    PSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION NotificationLimits;
+    PSP_JOBOBJECT_LIMIT_VIOLATION_INFORMATION LimitViolation;
     PJOBOBJECT_BASIC_PROCESS_ID_LIST List = NULL;
     LARGE_INTEGER RunningKernelTime, RunningUserTime;
     PVOID Source = NULL;
@@ -1918,6 +2098,34 @@ NtQueryInformationJobObject(
             break;
         }
 
+        case JobObjectNotificationLimitInformation:
+            Length = sizeof(NotificationLimits);
+
+            if (JobInformationLength < Length)
+            {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+
+            PspQueryJobNotificationLimitsLocked(Job, &NotificationLimits);
+            Source = &NotificationLimits;
+            Status = STATUS_SUCCESS;
+            break;
+
+        case JobObjectLimitViolationInformation:
+            Length = sizeof(LimitViolation);
+
+            if (JobInformationLength < Length)
+            {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+
+            PspQueryJobLimitViolationLocked(Job, &LimitViolation);
+            Source = &LimitViolation;
+            Status = STATUS_SUCCESS;
+            break;
+
         case JobObjectCpuRateControlInformation:
             Length = sizeof(CpuRateControl);
 
@@ -2008,6 +2216,9 @@ PspJobInformationAlignment(
         case JobObjectCpuRateControlInformation:
             return TYPE_ALIGNMENT(PSP_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION);
 
+        case JobObjectNotificationLimitInformation:
+            return TYPE_ALIGNMENT(PSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION);
+
         default:
             return sizeof(ULONG_PTR);
     }
@@ -2027,6 +2238,7 @@ NtSetInformationJobObject(
     JOBOBJECT_BASIC_UI_RESTRICTIONS Restrictions;
     JOBOBJECT_END_OF_JOB_TIME_INFORMATION EndOfJob;
     PSP_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION CpuRateControl;
+    PSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION NotificationLimits;
     ULONG Valid;
     ULONG Length;
     NTSTATUS Status;
@@ -2287,6 +2499,25 @@ NtSetInformationJobObject(
 
                 if (Completion != NULL) ObDereferenceObject(Completion);
             }
+            break;
+
+        case JobObjectNotificationLimitInformation:
+            if (JobInformationLength != sizeof(NotificationLimits))
+            {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+
+            Status = PspCopyJobInformation(&NotificationLimits,
+                                           JobInformation,
+                                           sizeof(NotificationLimits));
+            if (!NT_SUCCESS(Status)) break;
+
+            Status = PspSetJobNotificationLimits(Job, &NotificationLimits);
+            break;
+
+        case JobObjectLimitViolationInformation:
+            Status = STATUS_INVALID_INFO_CLASS;
             break;
 
         case JobObjectCpuRateControlInformation:

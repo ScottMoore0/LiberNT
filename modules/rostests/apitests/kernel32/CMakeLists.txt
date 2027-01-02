@@ -245,6 +245,7 @@ list(APPEND SOURCE
     JobObject.c
     JobObjectUI.c
     JobObjectCpuRate.c
+    JobObjectNotification.c
     KernelBaseRegistry.c
     KernelBaseUrl.c
     KnownDlls.c
