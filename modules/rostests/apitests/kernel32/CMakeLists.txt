@@ -28,6 +28,7 @@ list(APPEND SOURCE
     FileMappingAccess.c
     ModuleFunctions.c
     NamedPipeParameters.c
+    NamedPipeInfoMode.c
     HandleFunctions.c
     InformationClasses.c
     NameErrors.c
