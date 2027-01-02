@@ -1,5 +1,6 @@
 add_executable(lntvm
     virtio_dev.c
+    sandbox_cow.c
     vq_uart.c
     linux_boot.c
     p9_runner.c
