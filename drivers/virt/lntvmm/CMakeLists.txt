@@ -4,6 +4,7 @@ list(APPEND SOURCE
     vmexit_emu.c
     runloop.c
     wx_guard.c
+    vtl_guard.c
     lntvmm.c
     lntvmm.rc)
 
