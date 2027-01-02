@@ -5,6 +5,7 @@ list(APPEND SOURCE
     item.c
     main.c
     pool.c
+    session_state.c
     ${LIBERNT_SOURCE_DIR}/dll/directx/wine/d3d11/weakref.c
     private.h)
 

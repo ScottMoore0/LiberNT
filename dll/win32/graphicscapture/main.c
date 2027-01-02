@@ -357,10 +357,31 @@ item_statics2_TryCreateFromWindowId(IGraphicsCaptureItemStatics2 *Iface, WindowI
 static HRESULT WINAPI
 item_statics2_TryCreateFromDisplayId(IGraphicsCaptureItemStatics2 *Iface, DisplayId Id, IGraphicsCaptureItem **Result)
 {
+    HMONITOR Monitor = (HMONITOR)(ULONG_PTR)Id.Value;
+    MONITORINFO Info = { sizeof(Info) };
+    struct capture_item *Item;
+    int Kind;
+    HRESULT Hr;
+
     if (!Result)
         return E_POINTER;
     *Result = NULL;
-    /* TODO: map a DisplayId to its monitor */
+
+    Kind = wgc_classify_display_id(Id.Value, (Monitor != NULL && GetMonitorInfoW(Monitor, &Info)) ? 1 : 0);
+    if (Kind == WGC_DISPLAY_ALL_DISPLAYS)
+    {
+        if (FAILED(Hr = capture_item_create_all_displays(&Item)))
+            return Hr;
+        *Result = &Item->IGraphicsCaptureItem_iface;
+        return S_OK;
+    }
+    if (Kind == WGC_DISPLAY_MONITOR)
+    {
+        if (FAILED(Hr = capture_item_create(NULL, Monitor, &Item)))
+            return Hr;
+        *Result = &Item->IGraphicsCaptureItem_iface;
+        return S_OK;
+    }
     return S_OK;
 }
 
