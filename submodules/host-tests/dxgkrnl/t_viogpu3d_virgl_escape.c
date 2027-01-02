@@ -228,5 +228,111 @@ int main(void)
 {
     TestQueryCapsAndCapsetGates();
     TestResourcesBlobsPagingAndFences();
+    {
+        VIOGPU3D_CAPS DbgCaps;
+        VIOGPU3D_UMD_BRIDGE DbgBridge;
+        VIOGPU3D_ESCAPE_QUERY_CAPS Q;
+        VIOGPU3D_ESCAPE_CREATE_CTX Cc;
+        VIOGPU3D_ESCAPE_CREATE_RES_3D Cr;
+        VIOGPU3D_ESCAPE_CREATE_BLOB Cb;
+        VIOGPU3D_ESCAPE_WAIT_FENCE Wf;
+        VIOGPU3D_ESCAPE_DESTROY_CTX Dc;
+        VIRTIO_GPU_CTX_CREATE OutCtx;
+        VIRTIO_GPU_CMD_SUBMIT OutSub;
+        uint32_t CmdType = 0;
+        struct {
+            VIOGPU3D_ESCAPE_SUBMIT_3D Req;
+            uint32_t Words[4];
+        } SubBuf;
+
+        VioGpu3dCapsInit(&DbgCaps,
+                         VIRTIO_GPU_F_VIRGL | VIRTIO_GPU_F_RESOURCE_BLOB | VIRTIO_GPU_F_CONTEXT_INIT,
+                         1U, 2U);
+        VioGpu3dBridgeInit(&DbgBridge, &DbgCaps);
+
+        memset(&Q, 0, sizeof(Q));
+        Q.Hdr.Magic = 0x12345678U;
+        Q.Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+        Q.Hdr.Op = VIOGPU3D_ESC_QUERY_CAPS;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Q, sizeof(Q), NULL, NULL, &CmdType) == -1);
+
+        Q.Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+        Q.Hdr.Version = 99U;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Q, sizeof(Q), NULL, NULL, &CmdType) == 0);
+        Q.Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Q, sizeof(VIOGPU3D_ESCAPE_HDR), NULL, NULL, &CmdType) == 0);
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Q, sizeof(Q), NULL, NULL, &CmdType) == 1);
+        HOST_CHECK(Q.NumCapsets == 2U && Q.ActiveCtxCount == 0U);
+
+        memset(&Cc, 0, sizeof(Cc));
+        Cc.Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+        Cc.Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+        Cc.Hdr.Op = VIOGPU3D_ESC_CREATE_CONTEXT;
+        Cc.CapsetId = VIRTIO_GPU_CAPSET_VENUS;
+        memcpy(Cc.DebugName, "live", 5);
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Cc, sizeof(Cc), &OutCtx, NULL, &CmdType) == 1);
+        HOST_CHECK(CmdType == VIRTIO_GPU_CMD_CTX_CREATE && Cc.OutCtxId != 0U);
+
+        memset(&Cr, 0, sizeof(Cr));
+        Cr.Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+        Cr.Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+        Cr.Hdr.Op = VIOGPU3D_ESC_CREATE_RESOURCE_3D;
+        Cr.CtxId = Cc.OutCtxId;
+        Cr.Target = 2U; Cr.Format = 1U; Cr.Bind = 1U;
+        Cr.Width = 64U; Cr.Height = 64U; Cr.Depth = 1U;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Cr, sizeof(Cr), NULL, NULL, &CmdType) == 1);
+        HOST_CHECK(Cr.OutResourceId != 0U);
+
+        memset(&Cb, 0, sizeof(Cb));
+        Cb.Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+        Cb.Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+        Cb.Hdr.Op = VIOGPU3D_ESC_CREATE_BLOB;
+        Cb.CtxId = Cc.OutCtxId;
+        Cb.BlobMem = VIRTIO_GPU_BLOB_MEM_HOST3D_GUEST;
+        Cb.BlobFlags = VIRTIO_GPU_BLOB_FLAG_USE_MAPPABLE;
+        Cb.SizeBytes = 4096ULL;
+        Cb.NrEntries = 1U;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Cb, sizeof(Cb), NULL, NULL, &CmdType) == 1);
+        HOST_CHECK(Cb.OutResourceId != 0U);
+
+        memset(&SubBuf, 0, sizeof(SubBuf));
+        SubBuf.Req.Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+        SubBuf.Req.Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+        SubBuf.Req.Hdr.Op = VIOGPU3D_ESC_SUBMIT_3D;
+        SubBuf.Req.CtxId = Cc.OutCtxId;
+        SubBuf.Req.PayloadBytes = 16U;
+        SubBuf.Words[0] = VIRGL_CMD0(VIRGL_CCMD_CLEAR, 0U, 3U);
+        SubBuf.Words[1] = 1U; SubBuf.Words[2] = 0xFF00FF00U; SubBuf.Words[3] = 0U;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &SubBuf, sizeof(SubBuf) - 4U, NULL, &OutSub, &CmdType) == 0);
+        SubBuf.Req.PayloadBytes = 15U;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &SubBuf, sizeof(SubBuf), NULL, &OutSub, &CmdType) == 0);
+        SubBuf.Req.PayloadBytes = 16U;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &SubBuf, sizeof(SubBuf), NULL, &OutSub, &CmdType) == 1);
+        HOST_CHECK(CmdType == VIRTIO_GPU_CMD_SUBMIT_3D && SubBuf.Req.OutFenceId != 0ULL);
+
+        VioGpu3dBridgeSignalFence(&DbgBridge, SubBuf.Req.OutFenceId);
+        memset(&Wf, 0, sizeof(Wf));
+        Wf.Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+        Wf.Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+        Wf.Hdr.Op = VIOGPU3D_ESC_WAIT_FENCE;
+        Wf.FenceId = SubBuf.Req.OutFenceId;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Wf, sizeof(Wf), NULL, NULL, &CmdType) == 1);
+        HOST_CHECK(Wf.OutCompleted == 1U);
+
+        memset(&Dc, 0, sizeof(Dc));
+        Dc.Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+        Dc.Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+        Dc.Hdr.Op = VIOGPU3D_ESC_DESTROY_CONTEXT;
+        Dc.CtxId = Cc.OutCtxId;
+        Dc.Hdr.Version = 2U;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Dc, sizeof(Dc), NULL, NULL, &CmdType) == 0);
+        Dc.Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Dc, sizeof(Dc), NULL, NULL, &CmdType) == 1);
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Dc, sizeof(Dc), NULL, NULL, &CmdType) == 0);
+
+        Q.Hdr.Op = 99U;
+        HOST_CHECK(VioGpu3dBridgeDispatchEscape(&DbgBridge, &Q, sizeof(Q), NULL, NULL, &CmdType) == 0);
+    }
+
     return HOST_CHECK_DONE();
 }

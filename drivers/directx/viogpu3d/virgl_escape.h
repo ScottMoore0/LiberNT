@@ -117,6 +117,13 @@ typedef struct _VIOGPU3D_ESCAPE_WAIT_FENCE
     uint32_t Reserved;
 } VIOGPU3D_ESCAPE_WAIT_FENCE;
 
+typedef struct _VIOGPU3D_ESCAPE_DESTROY_CTX
+{
+    VIOGPU3D_ESCAPE_HDR Hdr;
+    uint32_t CtxId;
+    uint32_t Reserved;
+} VIOGPU3D_ESCAPE_DESTROY_CTX;
+
 typedef struct _VIOGPU3D_TRACKED_RESOURCE
 {
     uint32_t Active;
@@ -155,6 +162,10 @@ int VioGpu3dBridgeSubmit3D(VIOGPU3D_UMD_BRIDGE *Bridge, VIOGPU3D_ESCAPE_SUBMIT_3
 int VioGpu3dBridgeWaitFence(const VIOGPU3D_UMD_BRIDGE *Bridge, VIOGPU3D_ESCAPE_WAIT_FENCE *Req);
 void VioGpu3dBridgeSignalFence(VIOGPU3D_UMD_BRIDGE *Bridge, uint64_t FenceId);
 int VioGpu3dBridgeIsFenceComplete(const VIOGPU3D_UMD_BRIDGE *Bridge, uint64_t FenceId);
+int VioGpu3dBridgeDispatchEscape(VIOGPU3D_UMD_BRIDGE *Bridge, void *Data, size_t DataSize,
+                                 VIRTIO_GPU_CTX_CREATE *OptCtxOut,
+                                 VIRTIO_GPU_CMD_SUBMIT *OptSubmitOut,
+                                 uint32_t *OutGpuCmdType);
 
 #ifdef __cplusplus
 }
