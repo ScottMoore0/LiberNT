@@ -194,6 +194,10 @@ static NTSTATUS audio_format_from_codec_params( const AVCodecParameters *params,
 #endif
 
     format_tag = wave_format_tag_from_codec_id( params->codec_id );
+#ifdef __LIBERNT__
+    if (!format_tag && params->codec_id == AV_CODEC_ID_OPUS)
+        format_tag = WAVE_FORMAT_OPUS;
+#endif
     if (format_tag == WAVE_FORMAT_EXTENSIBLE || format_tag >> 16 || (channels > 2 && channel_mask != 0))
     {
         GUID subtype = MFAudioFormat_Base;
@@ -277,6 +281,10 @@ static void mf_video_format_init( const AVCodecParameters *params, MFVIDEOFORMAT
         format->guidFormat = MFVideoFormat_Base;
         if (params->codec_id == AV_CODEC_ID_MPEG1VIDEO) format->guidFormat = MEDIASUBTYPE_MPEG1Payload;
         else if (params->codec_id == AV_CODEC_ID_H264) format->guidFormat.Data1 = MFVideoFormat_H264.Data1;
+#ifdef __LIBERNT__
+        else if (params->codec_id == AV_CODEC_ID_HEVC) format->guidFormat.Data1 = MFVideoFormat_HEVC.Data1;
+        else if (params->codec_id == AV_CODEC_ID_AV1) format->guidFormat.Data1 = MFVideoFormat_AV1.Data1;
+#endif
         else if (params->codec_id == AV_CODEC_ID_VP9) format->guidFormat.Data1 = MFVideoFormat_VP90.Data1;
         else if (params->codec_id == AV_CODEC_ID_MPEG4 && params->codec_tag == MKTAG('m','p','4','v'))
             format->guidFormat.Data1 = MFVideoFormat_M4S2.Data1;
