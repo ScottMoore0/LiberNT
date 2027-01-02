@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "drivers/network/wintun/wintun_ring.c"
+#include "drivers/network/wintun/wintun_wg.c"
 
 static int Failures = 0;
 
@@ -114,6 +115,105 @@ int main(void)
     Ring.Head = 3U; /* Unaligned head */
     CHECK(WintunRingEnqueue(&Ring, PktA, 29U) == WINTUN_ERR_CORRUPT);
     CHECK(WintunRingDequeue(&Ring, Out, sizeof(Out), &OutLen) == WINTUN_ERR_CORRUPT);
+
+
+    {
+        static const uint8_t RfcKey[32] = {
+            0x80,0x81,0x82,0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x8a,0x8b,0x8c,0x8d,0x8e,0x8f,
+            0x90,0x91,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,0x9a,0x9b,0x9c,0x9d,0x9e,0x9f
+        };
+        static const uint8_t RfcNonce[12] = {
+            0x07,0x00,0x00,0x00,0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47
+        };
+        static const uint8_t RfcAad[12] = {
+            0x50,0x51,0x52,0x53,0xc0,0xc1,0xc2,0xc3,0xc4,0xc5,0xc6,0xc7
+        };
+        static const uint8_t RfcPlain[114] =
+            "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
+        static const uint8_t RfcExpectedTag[16] = {
+            0x1a,0xe1,0x0b,0x59,0x4f,0x09,0xe2,0x6a,0x7e,0x90,0x2e,0xcb,0xd0,0x60,0x06,0x91
+        };
+        uint8_t Cipher[114];
+        uint8_t Decrypted[114];
+        uint8_t Tag[16];
+
+        WintunChaCha20Poly1305Seal(RfcKey, RfcNonce, RfcAad, sizeof(RfcAad), RfcPlain, sizeof(RfcPlain), Cipher, Tag);
+        CHECK(memcmp(Tag, RfcExpectedTag, 16U) == 0);
+        CHECK(WintunChaCha20Poly1305Open(RfcKey, RfcNonce, RfcAad, sizeof(RfcAad), Cipher, sizeof(Cipher), Tag, Decrypted) == 1);
+        CHECK(memcmp(Decrypted, RfcPlain, sizeof(RfcPlain)) == 0);
+        Tag[15] ^= 0x01U;
+        CHECK(WintunChaCha20Poly1305Open(RfcKey, RfcNonce, RfcAad, sizeof(RfcAad), Cipher, sizeof(Cipher), Tag, Decrypted) == 0);
+    }
+
+    {
+        WINTUN_WG_SESSION_CONFIG CfgA, CfgB;
+        WINTUN_WG_SESSION SessA, SessB;
+        uint8_t Pkt[128];
+        uint8_t Frame[2048];
+        uint8_t DecIp[2048];
+        uint32_t FrameLen = 0U, DecLen = 0U;
+        uint8_t KeyAB[32], KeyBA[32];
+        size_t k;
+
+        for (k = 0; k < 32U; ++k)
+        {
+            KeyAB[k] = (uint8_t)(0x10U + k);
+            KeyBA[k] = (uint8_t)(0x50U + k);
+        }
+
+        memset(&CfgA, 0, sizeof(CfgA));
+        CfgA.LocalIndex = 0x11223344U;
+        CfgA.RemoteIndex = 0x55667788U;
+        memcpy(CfgA.SendKey, KeyAB, 32U);
+        memcpy(CfgA.RecvKey, KeyBA, 32U);
+
+        memset(&CfgB, 0, sizeof(CfgB));
+        CfgB.LocalIndex = 0x55667788U;
+        CfgB.RemoteIndex = 0x11223344U;
+        memcpy(CfgB.SendKey, KeyBA, 32U);
+        memcpy(CfgB.RecvKey, KeyAB, 32U);
+
+        CHECK(WintunWgSessionInit(&SessA, &CfgA) == WINTUN_WG_OK);
+        CHECK(WintunWgSessionInit(&SessB, &CfgB) == WINTUN_WG_OK);
+        CfgA.LocalIndex = 0U;
+        CHECK(WintunWgSessionInit(&SessA, &CfgA) == WINTUN_WG_ERR_INVALID);
+        CfgA.LocalIndex = 0x11223344U;
+        CHECK(WintunWgSessionInit(&SessA, &CfgA) == WINTUN_WG_OK);
+
+        MakeIpv4Packet(Pkt, 77U, 0x33U);
+        CHECK(WintunWgSealTransport(&SessA, Pkt, 77U, Frame, sizeof(Frame), &FrameLen) == WINTUN_WG_OK);
+        CHECK(Frame[0] == WINTUN_WG_MSG_TRANSPORT && FrameLen == 16U + 80U + 16U);
+
+        CHECK(WintunWgOpenTransport(&SessB, Frame, FrameLen, DecIp, sizeof(DecIp), &DecLen) == WINTUN_WG_OK);
+        CHECK(DecLen == 77U && memcmp(DecIp, Pkt, 77U) == 0);
+
+        CHECK(WintunWgOpenTransport(&SessB, Frame, FrameLen, DecIp, sizeof(DecIp), &DecLen) == WINTUN_WG_ERR_REPLAY);
+        CHECK(SessB.ReplayDrops == 1ULL);
+
+        CHECK(WintunWgSealTransport(&SessA, Pkt, 77U, Frame, sizeof(Frame), &FrameLen) == WINTUN_WG_OK);
+        CHECK(WintunWgOpenTransport(&SessB, Frame, FrameLen, DecIp, sizeof(DecIp), &DecLen) == WINTUN_WG_OK);
+
+        Frame[FrameLen - 1U] ^= 0x80U;
+        CHECK(WintunWgOpenTransport(&SessB, Frame, FrameLen, DecIp, sizeof(DecIp), &DecLen) == WINTUN_WG_ERR_AUTH_FAILED);
+        CHECK(SessB.AuthFailures == 1ULL);
+        Frame[FrameLen - 1U] ^= 0x80U;
+
+        Frame[4] ^= 0x01U;
+        CHECK(WintunWgOpenTransport(&SessB, Frame, FrameLen, DecIp, sizeof(DecIp), &DecLen) == WINTUN_WG_ERR_BAD_INDEX);
+
+        {
+            WINTUN_REPLAY_WINDOW Win;
+            WintunReplayInit(&Win);
+            CHECK(WintunReplayCheckAndUpdate(&Win, 100ULL) == 1);
+            CHECK(WintunReplayCheckAndUpdate(&Win, 100ULL) == 0);
+            CHECK(WintunReplayCheckAndUpdate(&Win, 90ULL) == 1);
+            CHECK(WintunReplayCheckAndUpdate(&Win, 90ULL) == 0);
+            CHECK(WintunReplayCheckAndUpdate(&Win, 36ULL) == 0);
+            CHECK(WintunReplayCheckAndUpdate(&Win, 37ULL) == 1);
+            CHECK(WintunReplayCheckAndUpdate(&Win, 200ULL) == 1);
+            CHECK(WintunReplayCheckAndUpdate(&Win, 100ULL) == 0);
+        }
+    }
 
     if (Failures)
     {
