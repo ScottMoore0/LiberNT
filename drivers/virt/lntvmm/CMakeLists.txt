@@ -1,5 +1,6 @@
 list(APPEND SOURCE
     vmm_core.c
+    smp_apic.c
     npt_ept.c
     vmexit_emu.c
     runloop.c
