@@ -1007,3 +1007,7 @@ endif()
 if(BUILD_TESTING)
     add_subdirectory(appx)
 endif()
+
+if(BUILD_TESTING)
+    add_subdirectory(ps)
+endif()
