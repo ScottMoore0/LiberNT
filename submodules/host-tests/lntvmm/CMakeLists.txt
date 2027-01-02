@@ -27,3 +27,6 @@ host_c_test(NAME lntvmm.runloop SOURCE t_lntvmm_runloop.c
 
 host_c_test(NAME lntvmm.9p_loop SOURCE t_lntvm_9p_loop.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/base/applications/lntvm)
+
+host_c_test(NAME lntvmm.vtl_guard SOURCE t_lntvmm_vtl_guard.c
+    INCLUDES ${LIBERNT_HOST_SOURCE_ROOT} ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include ${LIBERNT_HOST_SOURCE_ROOT}/drivers/virt/lntvmm)
