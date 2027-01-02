@@ -8,3 +8,9 @@ host_c_test(NAME crypt32.cut_items SOURCE t_cut_items.c
             DEFINES __WINESRC__ WINE_NO_TRACE_MSGS WINE_NO_DEBUG_MSGS _WINSOCK2API_ _WINSOCKAPI_
             OPTIONS -ffunction-sections -fdata-sections -fsanitize=address -fno-omit-frame-pointer
             LIBS -fsanitize=address -Wl,--gc-sections)
+
+host_c_test(NAME crypt32.san_match SOURCE t_san_match.c
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/crypt32 ${LIBERNT_HOST_SOURCE_ROOT}/sdk/include/wine
+            DEFINES __WINESRC__ WINE_NO_TRACE_MSGS WINE_NO_DEBUG_MSGS _WINSOCK2API_ _WINSOCKAPI_
+            OPTIONS -ffunction-sections -fdata-sections -fsanitize=address -fno-omit-frame-pointer
+            LIBS -fsanitize=address -Wl,--gc-sections)
