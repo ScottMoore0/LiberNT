@@ -214,3 +214,92 @@ int VioGpuUmdQueryFenceComplete(const VIOGPU_UMD_DEVICE *Dev, const VIOGPU3D_UMD
         return 0;
     return VioGpu3dBridgeIsFenceComplete(Bridge, FenceId);
 }
+
+int VioGpuUmdBuildQueryCapsPacket(VIOGPU3D_ESCAPE_QUERY_CAPS *Req)
+{
+    if (!Req)
+        return 0;
+
+    memset(Req, 0, sizeof(*Req));
+    Req->Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+    Req->Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+    Req->Hdr.Op = VIOGPU3D_ESC_QUERY_CAPS;
+    return 1;
+}
+
+int VioGpuUmdBuildCreateCtxPacket(uint32_t CapsetId, const char *DebugName,
+                                  VIOGPU3D_ESCAPE_CREATE_CTX *Req)
+{
+    size_t Len;
+
+    if (!Req || CapsetId < VIRTIO_GPU_CAPSET_VIRGL || CapsetId > VIRTIO_GPU_CAPSET_CROSS_DOMAIN)
+        return 0;
+
+    memset(Req, 0, sizeof(*Req));
+    Req->Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+    Req->Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+    Req->Hdr.Op = VIOGPU3D_ESC_CREATE_CONTEXT;
+    Req->CapsetId = CapsetId;
+    if (DebugName)
+    {
+        Len = strlen(DebugName);
+        if (Len >= sizeof(Req->DebugName))
+            Len = sizeof(Req->DebugName) - 1U;
+        memcpy(Req->DebugName, DebugName, Len);
+    }
+    return 1;
+}
+
+int VioGpuUmdBuildDestroyCtxPacket(uint32_t CtxId, VIOGPU3D_ESCAPE_DESTROY_CTX *Req)
+{
+    if (!Req || CtxId == 0U)
+        return 0;
+
+    memset(Req, 0, sizeof(*Req));
+    Req->Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+    Req->Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+    Req->Hdr.Op = VIOGPU3D_ESC_DESTROY_CONTEXT;
+    Req->CtxId = CtxId;
+    return 1;
+}
+
+int VioGpuUmdBuildSubmitPacket(const VIOGPU_UMD_DEVICE *Dev, void *OutBuf,
+                               size_t OutCap, size_t *OutBytes)
+{
+    VIOGPU3D_ESCAPE_SUBMIT_3D *Req;
+    size_t PayloadBytes;
+    size_t TotalBytes;
+
+    if (!Dev || !OutBuf || !OutBytes || Dev->CtxId == 0U ||
+        Dev->CmdWordCount == 0U || Dev->CmdWordCount > VIOGPU_UMD_MAX_CMD_WORDS)
+        return 0;
+
+    PayloadBytes = (size_t)Dev->CmdWordCount * sizeof(uint32_t);
+    TotalBytes = sizeof(VIOGPU3D_ESCAPE_SUBMIT_3D) + PayloadBytes;
+    if (OutCap < TotalBytes)
+        return 0;
+
+    Req = (VIOGPU3D_ESCAPE_SUBMIT_3D *)OutBuf;
+    memset(Req, 0, sizeof(*Req));
+    Req->Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+    Req->Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+    Req->Hdr.Op = VIOGPU3D_ESC_SUBMIT_3D;
+    Req->CtxId = Dev->CtxId;
+    Req->PayloadBytes = (uint32_t)PayloadBytes;
+    memcpy((uint8_t *)OutBuf + sizeof(VIOGPU3D_ESCAPE_SUBMIT_3D), Dev->CmdBuf, PayloadBytes);
+    *OutBytes = TotalBytes;
+    return 1;
+}
+
+int VioGpuUmdBuildWaitFencePacket(uint64_t FenceId, VIOGPU3D_ESCAPE_WAIT_FENCE *Req)
+{
+    if (!Req || FenceId == 0ULL)
+        return 0;
+
+    memset(Req, 0, sizeof(*Req));
+    Req->Hdr.Magic = VIOGPU3D_ESCAPE_MAGIC;
+    Req->Hdr.Version = VIOGPU3D_ESCAPE_VERSION;
+    Req->Hdr.Op = VIOGPU3D_ESC_WAIT_FENCE;
+    Req->FenceId = FenceId;
+    return 1;
+}

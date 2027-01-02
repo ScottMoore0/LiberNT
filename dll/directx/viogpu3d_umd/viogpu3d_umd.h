@@ -61,6 +61,13 @@ int VioGpuUmdSubmitSingleFrame(VIOGPU_UMD_DEVICE *Dev, VIOGPU3D_UMD_BRIDGE *Brid
                                uint64_t *FenceIdOut);
 int VioGpuUmdQueryFenceComplete(const VIOGPU_UMD_DEVICE *Dev, const VIOGPU3D_UMD_BRIDGE *Bridge,
                                 uint64_t FenceId);
+int VioGpuUmdBuildQueryCapsPacket(VIOGPU3D_ESCAPE_QUERY_CAPS *Req);
+int VioGpuUmdBuildCreateCtxPacket(uint32_t CapsetId, const char *DebugName,
+                                  VIOGPU3D_ESCAPE_CREATE_CTX *Req);
+int VioGpuUmdBuildDestroyCtxPacket(uint32_t CtxId, VIOGPU3D_ESCAPE_DESTROY_CTX *Req);
+int VioGpuUmdBuildSubmitPacket(const VIOGPU_UMD_DEVICE *Dev, void *OutBuf,
+                               size_t OutCap, size_t *OutBytes);
+int VioGpuUmdBuildWaitFencePacket(uint64_t FenceId, VIOGPU3D_ESCAPE_WAIT_FENCE *Req);
 
 #ifdef __cplusplus
 }
