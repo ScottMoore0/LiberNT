@@ -26,3 +26,6 @@ host_c_test(NAME ws2_32.async_threads SOURCE async.c COMPONENT ws2_32
 host_c_test(NAME ws2_32.lookups SOURCE lookups.c COMPONENT ws2_32
     DEFINES _POSIX_C_SOURCE=200809L
     OPTIONS -fsanitize=address -fno-omit-frame-pointer -ftrivial-auto-var-init=pattern LIBS -fsanitize=address)
+host_c_test(NAME ws2_32.addrinfo SOURCE t_addrinfo.c COMPONENT ws2_32
+    DEFINES _POSIX_C_SOURCE=200809L
+    OPTIONS -fsanitize=address -fno-omit-frame-pointer LIBS -fsanitize=address)
