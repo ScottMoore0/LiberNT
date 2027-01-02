@@ -92,6 +92,30 @@ int main(void)
     CHECK(TmTelemetryUpdateProcess(&Table, &S1, T1 + 20000000ULL, &R) == 1);
     CHECK(R.DiskBytesPerSec == 0ULL);
 
+
+    {
+        TM_PROC_TELEMETRY_TABLE SatTab;
+        TM_PROC_RAW_SAMPLE S0, S1;
+        TM_PROC_RATES Out;
+
+        TmTelemetryInit(&SatTab);
+        memset(&S0, 0, sizeof(S0));
+        S0.Pid = 777U;
+        S0.CreateTime100ns = 9000ULL;
+        TmTelemetryBeginPass(&SatTab);
+        CHECK(TmTelemetryUpdateProcess(&SatTab, &S0, 10000000ULL, &Out) == 1);
+
+        S1 = S0;
+        S1.DiskReadBytes = UINT64_MAX - 10ULL;
+        S1.DiskWriteBytes = 1000ULL;
+        S1.NetRecvBytes = UINT64_MAX - 5ULL;
+        S1.NetSendBytes = 500ULL;
+        TmTelemetryBeginPass(&SatTab);
+        CHECK(TmTelemetryUpdateProcess(&SatTab, &S1, 20000000ULL, &Out) == 1);
+        CHECK(Out.DiskBytesPerSec == (UINT64_MAX / 10000000ULL) * 10000000ULL);
+        CHECK(Out.NetBytesPerSec == (UINT64_MAX / 10000000ULL) * 10000000ULL);
+    }
+
     if (Failures)
     {
         fprintf(stderr, "t_proc_telemetry: %d failure(s)\n", Failures);

@@ -11,6 +11,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define TM_TELEMETRY_MAX_PROCS  256U
 
 #define TM_METRIC_GPU           1U
@@ -65,5 +69,9 @@ uint32_t TmTelemetryTopConsumers(const TM_PROC_TELEMETRY_TABLE *Table,
                                  uint32_t MetricKind,
                                  TM_PROC_RATES *OutList,
                                  uint32_t MaxOut);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* LIBERNT_TASKMGR_PROC_TELEMETRY_H */

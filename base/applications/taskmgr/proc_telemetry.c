@@ -32,6 +32,11 @@ static uint64_t SafeDelta(uint64_t Now, uint64_t Prev)
     return (Now >= Prev) ? (Now - Prev) : 0ULL;
 }
 
+static uint64_t SaturatingAdd(uint64_t A, uint64_t B)
+{
+    return (A > UINT64_MAX - B) ? UINT64_MAX : (A + B);
+}
+
 static uint64_t ScaleBytesPerSec(uint64_t DeltaBytes, uint64_t Elapsed100ns)
 {
     if (DeltaBytes == 0ULL || Elapsed100ns == 0ULL)
@@ -114,10 +119,10 @@ int TmTelemetryUpdateProcess(TM_PROC_TELEMETRY_TABLE *Table,
         if (Elapsed < TM_MIN_ELAPSED_100NS)
             Elapsed = TM_MIN_ELAPSED_100NS;
 
-        DiskDelta = SafeDelta(Sample->DiskReadBytes, Slot->Prev.DiskReadBytes) +
-                    SafeDelta(Sample->DiskWriteBytes, Slot->Prev.DiskWriteBytes);
-        NetDelta = SafeDelta(Sample->NetRecvBytes, Slot->Prev.NetRecvBytes) +
-                   SafeDelta(Sample->NetSendBytes, Slot->Prev.NetSendBytes);
+        DiskDelta = SaturatingAdd(SafeDelta(Sample->DiskReadBytes, Slot->Prev.DiskReadBytes),
+                                  SafeDelta(Sample->DiskWriteBytes, Slot->Prev.DiskWriteBytes));
+        NetDelta = SaturatingAdd(SafeDelta(Sample->NetRecvBytes, Slot->Prev.NetRecvBytes),
+                                 SafeDelta(Sample->NetSendBytes, Slot->Prev.NetSendBytes));
         GpuDelta = SafeDelta(Sample->GpuEngineTime100ns, Slot->Prev.GpuEngineTime100ns);
 
         if (GpuDelta <= (UINT64_MAX / 1000ULL))
