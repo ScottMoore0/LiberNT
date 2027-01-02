@@ -626,6 +626,12 @@ GetAddrInfoW(IN PCWSTR pszNodeName,
         return iError;
     }
 
+    if (!pptResult)
+    {
+        SetLastError(WSAEFAULT);
+        return WSAEFAULT;
+    }
+
     /* Assume error */
     *pptResult  = NULL;
 
@@ -716,6 +722,11 @@ GetAddrInfoW(IN PCWSTR pszNodeName,
         }
         else
         {
+            if (iFlags & AI_NUMERICSERV)
+            {
+                SetLastError(EAI_NONAME);
+                return EAI_NONAME;
+            }
             wPort = 0;
             /* The port name was a string. Check if this is a UDP socket */
             if ((iSocketType == 0) || (iSocketType == SOCK_DGRAM))
@@ -770,7 +781,34 @@ GetAddrInfoW(IN PCWSTR pszNodeName,
 
         *pptResult = NewAddrInfo6(iSocketType, iProtocol, wPort, &Ip6Address, ScopeId);
         if (!(*pptResult)) iError = EAI_MEMORY;
-        else if (pszNodeName) (*pptResult)->ai_flags |= AI_NUMERICHOST;
+        else if (pszNodeName)
+        {
+            (*pptResult)->ai_flags |= AI_NUMERICHOST;
+            if (iFlags & AI_CANONNAME)
+            {
+                SIZE_T CanonBytes;
+                CanonicalName[0] = UNICODE_NULL;
+                if (GetNameInfoW((*pptResult)->ai_addr,
+                                 (socklen_t)(*pptResult)->ai_addrlen,
+                                 CanonicalName,
+                                 ARRAYSIZE(CanonicalName),
+                                 NULL,
+                                 0,
+                                 NI_NUMERICHOST) == 0)
+                {
+                    CanonBytes = (wcslen(CanonicalName) + 1) * sizeof(WCHAR);
+                    (*pptResult)->ai_canonname = HeapAlloc(WsSockHeap, 0, CanonBytes);
+                    if (!(*pptResult)->ai_canonname)
+                    {
+                        iError = EAI_MEMORY;
+                    }
+                    else
+                    {
+                        RtlMoveMemory((*pptResult)->ai_canonname, CanonicalName, CanonBytes);
+                    }
+                }
+            }
+        }
     }
     else if ((!pszNodeName) || (iFamily != PF_INET6 && ParseV4Address(pszNodeName, &dwAddress)))
     {
@@ -816,31 +854,37 @@ GetAddrInfoW(IN PCWSTR pszNodeName,
             /* Check if the canonical name was requested */
             if (iFlags & AI_CANONNAME)
             {
+                SIZE_T CanonBytes;
+                CanonicalName[0] = UNICODE_NULL;
+
                 /* Get the canonical name */
-                GetNameInfoW((*pptResult)->ai_addr,
-                             (socklen_t)(*pptResult)->ai_addrlen,
-                             CanonicalName,
-                             0x41,
-                             NULL,
-                             0,
-                             2);
-
-                /* Allocate memory for a copy */
-                (*pptResult)->ai_canonname = HeapAlloc(WsSockHeap,
-                                                       0,
-                                                       wcslen(CanonicalName));
-
-                if (!(*pptResult)->ai_canonname)
+                if (GetNameInfoW((*pptResult)->ai_addr,
+                                 (socklen_t)(*pptResult)->ai_addrlen,
+                                 CanonicalName,
+                                 ARRAYSIZE(CanonicalName),
+                                 NULL,
+                                 0,
+                                 NI_NUMERICHOST) == 0)
                 {
-                    /* No memory for the copy */
-                    iError = EAI_MEMORY;
-                }
-                else
-                {
-                    /* Duplicate the string */
-                    RtlMoveMemory((*pptResult)->ai_canonname,
-                                  CanonicalName,
-                                  wcslen(CanonicalName));
+                    CanonBytes = (wcslen(CanonicalName) + 1) * sizeof(WCHAR);
+
+                    /* Allocate memory for a copy including the NUL terminator */
+                    (*pptResult)->ai_canonname = HeapAlloc(WsSockHeap,
+                                                           0,
+                                                           CanonBytes);
+
+                    if (!(*pptResult)->ai_canonname)
+                    {
+                        /* No memory for the copy */
+                        iError = EAI_MEMORY;
+                    }
+                    else
+                    {
+                        /* Duplicate the string */
+                        RtlMoveMemory((*pptResult)->ai_canonname,
+                                      CanonicalName,
+                                      CanonBytes);
+                    }
                 }
             }
         }
