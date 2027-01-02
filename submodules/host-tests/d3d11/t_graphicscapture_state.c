@@ -51,5 +51,17 @@ int main(void)
     HOST_CHECK(wgc_session_state_get_border(&State, NULL) == WGC_STATE_INVALID_ARG);
     HOST_CHECK(wgc_session_state_set_border(NULL, 1) == WGC_STATE_INVALID_ARG);
 
+    HOST_CHECK(wgc_validate_frame_pool_params(2, 1280, 720, WGC_PIXFMT_BGRA8) == WGC_STATE_OK);
+    HOST_CHECK(wgc_validate_frame_pool_params(1, 1920, 1080, WGC_PIXFMT_RGBA16F) == WGC_STATE_OK);
+    HOST_CHECK(wgc_validate_frame_pool_params(0, 1280, 720, WGC_PIXFMT_BGRA8) == WGC_STATE_INVALID_ARG);
+    HOST_CHECK(wgc_validate_frame_pool_params(WGC_MAX_FRAME_POOL_BUFFERS + 1, 1280, 720, WGC_PIXFMT_BGRA8) == WGC_STATE_INVALID_ARG);
+    HOST_CHECK(wgc_validate_frame_pool_params(2, 0, 720, WGC_PIXFMT_BGRA8) == WGC_STATE_INVALID_ARG);
+    HOST_CHECK(wgc_validate_frame_pool_params(2, 1280, 0, WGC_PIXFMT_BGRA8) == WGC_STATE_INVALID_ARG);
+    HOST_CHECK(wgc_validate_frame_pool_params(2, WGC_MAX_FRAME_POOL_DIM + 1, 720, WGC_PIXFMT_BGRA8) == WGC_STATE_INVALID_ARG);
+    HOST_CHECK(wgc_validate_frame_pool_params(2, 1280, WGC_MAX_FRAME_POOL_DIM + 1, WGC_PIXFMT_BGRA8) == WGC_STATE_INVALID_ARG);
+    HOST_CHECK(wgc_validate_frame_pool_params(2, 1280, 720, 28) == WGC_STATE_INVALID_ARG);
+    HOST_CHECK(wgc_pool_can_add_handler(0) == WGC_STATE_OK);
+    HOST_CHECK(wgc_pool_can_add_handler(1) == WGC_STATE_CLOSED);
+
     return HOST_CHECK_DONE();
 }

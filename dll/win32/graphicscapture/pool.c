@@ -364,9 +364,7 @@ pool_setup(struct frame_pool *Pool, IDirect3DDevice *WinrtDevice, DirectXPixelFo
 
     if (!WinrtDevice)
         return E_INVALIDARG;
-    if (Count < 1 || Size.Width < 1 || Size.Height < 1)
-        return E_INVALIDARG;
-    if (Format != DirectXPixelFormat_B8G8R8A8UIntNormalized && Format != DirectXPixelFormat_R16G16B16A16Float)
+    if (wgc_validate_frame_pool_params(Count, Size.Width, Size.Height, (int32_t)Format) != WGC_STATE_OK)
         return E_INVALIDARG;
 
     Hr = IDirect3DDevice_QueryInterface(WinrtDevice, &IID_IDirect3DDxgiInterfaceAccess, (void **)&Access);
@@ -604,7 +602,15 @@ pool_add_FrameArrived(IDirect3D11CaptureFramePool *Iface,
                       ITypedEventHandler_Direct3D11CaptureFramePool_IInspectable *Handler,
                       EventRegistrationToken *Token)
 {
-    return event_list_add(&pool_from_IDirect3D11CaptureFramePool(Iface)->FrameArrived, (IUnknown *)Handler, Token);
+    struct frame_pool *Pool = pool_from_IDirect3D11CaptureFramePool(Iface);
+    BOOL Closed;
+
+    EnterCriticalSection(&Pool->Lock);
+    Closed = Pool->Closed;
+    LeaveCriticalSection(&Pool->Lock);
+    if (wgc_pool_can_add_handler(Closed) == WGC_STATE_CLOSED)
+        return RO_E_CLOSED;
+    return event_list_add(&Pool->FrameArrived, (IUnknown *)Handler, Token);
 }
 
 static HRESULT WINAPI

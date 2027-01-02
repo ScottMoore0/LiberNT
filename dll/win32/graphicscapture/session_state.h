@@ -48,6 +48,14 @@ int wgc_session_state_set_border(WGC_SESSION_STATE *State, int Value);
  */
 int wgc_classify_display_id(uint64_t DisplayIdValue, int MonitorValid);
 
+#define WGC_MAX_FRAME_POOL_BUFFERS  64
+#define WGC_MAX_FRAME_POOL_DIM      16384
+#define WGC_PIXFMT_RGBA16F          10
+#define WGC_PIXFMT_BGRA8            87
+
+int wgc_validate_frame_pool_params(int32_t BufferCount, int32_t Width, int32_t Height, int32_t PixelFormat);
+int wgc_pool_can_add_handler(int PoolClosed);
+
 #ifdef __cplusplus
 }
 #endif
