@@ -22,6 +22,7 @@
 #include <libavutil/pixdesc.h>
 #include <libswresample/swresample.h>
 
+#include "codec_map.h"
 #include "ffmpeg_imports.h"
 
 #include "wine/debug.h"
@@ -123,9 +124,20 @@ static enum AVCodecID get_video_codec_id(const GUID *subtype)
 {
     if (is_h264_subtype(subtype))
         return AV_CODEC_ID_H264;
+    if (IsEqualGUID(subtype, &MFVideoFormat_HEVC) || IsEqualGUID(subtype, &MFVideoFormat_HEVC_ES))
+        return AV_CODEC_ID_HEVC;
+    if (IsEqualGUID(subtype, &MFVideoFormat_AV1))
+        return AV_CODEC_ID_AV1;
     if (IsEqualGUID(subtype, &MFVideoFormat_VP90))
         return AV_CODEC_ID_VP9;
-    return AV_CODEC_ID_NONE;
+    switch (msmpeg2vdec_classify_video_fourcc(subtype->Data1))
+    {
+        case MSMPEG2VDEC_VIDEO_H264: return AV_CODEC_ID_H264;
+        case MSMPEG2VDEC_VIDEO_HEVC: return AV_CODEC_ID_HEVC;
+        case MSMPEG2VDEC_VIDEO_AV1:  return AV_CODEC_ID_AV1;
+        case MSMPEG2VDEC_VIDEO_VP9:  return AV_CODEC_ID_VP9;
+        default: return AV_CODEC_ID_NONE;
+    }
 }
 
 static void clear_queue(struct transform *transform)
@@ -400,7 +412,8 @@ static HRESULT create_video(struct transform *transform, IMFMediaType *input_typ
      * low-latency client still gets frame threads, limited to one frame of delay. */
     context->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
     context->thread_count = transform->attrs.low_latency ? 2 : 0;
-    if (IsEqualGUID(&subtype, &MFVideoFormat_H264_ES))
+    if (IsEqualGUID(&subtype, &MFVideoFormat_H264_ES) || IsEqualGUID(&subtype, &MFVideoFormat_HEVC_ES)
+            || msmpeg2vdec_is_elementary_stream_fourcc(subtype.Data1))
         context->flags2 |= AV_CODEC_FLAG2_CHUNKS;
 
     if (FAILED(hr = init_hw_device(transform, context)))
@@ -508,6 +521,8 @@ static HRESULT create_audio(struct transform *transform, IMFMediaType *input_typ
     }
     else if (IsEqualGUID(&subtype, &MFAudioFormat_ADTS))
         payload = 1;
+    else if (IsEqualGUID(&subtype, &MFAudioFormat_Opus))
+        codec_id = AV_CODEC_ID_OPUS;
     else if (!IsEqualGUID(&subtype, &MFAudioFormat_RAW_AAC))
         hr = MF_E_INVALIDMEDIATYPE;
 
@@ -1390,8 +1405,11 @@ HRESULT check_video_transform_support(const MFVIDEOFORMAT *input, const MFVIDEOF
 
 HRESULT check_audio_transform_support(const WAVEFORMATEX *input, const WAVEFORMATEX *output)
 {
-    if (input->wFormatTag != WAVE_FORMAT_MPEG_HEAAC && input->wFormatTag != WAVE_FORMAT_RAW_AAC1
-            && input->wFormatTag != WAVE_FORMAT_MPEG_ADTS_AAC)
-        return MF_E_INVALIDMEDIATYPE;
-    return avcodec_find_decoder(AV_CODEC_ID_AAC) ? S_OK : MF_E_TOPO_CODEC_NOT_FOUND;
+    uint32_t kind = msmpeg2vdec_classify_audio_tag(input->wFormatTag);
+
+    if (kind == MSMPEG2VDEC_AUDIO_AAC)
+        return avcodec_find_decoder(AV_CODEC_ID_AAC) ? S_OK : MF_E_TOPO_CODEC_NOT_FOUND;
+    if (kind == MSMPEG2VDEC_AUDIO_OPUS)
+        return avcodec_find_decoder(AV_CODEC_ID_OPUS) ? S_OK : MF_E_TOPO_CODEC_NOT_FOUND;
+    return MF_E_INVALIDMEDIATYPE;
 }

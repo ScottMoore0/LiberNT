@@ -9,3 +9,6 @@ host_c_test(NAME mfplat.device_handles SOURCE t_device_handles.c
 
 host_c_test(NAME mfplat.codec_validate SOURCE t_codec_validate.c
     INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/mfplat)
+
+host_c_test(NAME mfplat.msmpeg2vdec_codec_map SOURCE t_msmpeg2vdec_codec_map.c
+            INCLUDES ${LIBERNT_HOST_SOURCE_ROOT}/dll/win32/msmpeg2vdec)

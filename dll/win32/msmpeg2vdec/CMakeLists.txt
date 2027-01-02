@@ -19,6 +19,7 @@ set(WINEGSTREAMER_DIR ${LIBERNT_SOURCE_DIR}/dll/directx/wine/winegstreamer)
 
 list(APPEND SOURCE
     main.c
+    codec_map.c
     ffmpeg.c
     ffmpeg_runtime.c
     rsrc.rc
