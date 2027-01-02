@@ -536,6 +536,60 @@ typedef struct _JOB_CPU_RATE_CONTROL
     ULONG Value;
 } JOB_CPU_RATE_CONTROL, *PJOB_CPU_RATE_CONTROL;
 
+#define PSP_JOB_LIMIT_JOB_TIME                      0x00000004UL
+#define PSP_JOB_LIMIT_JOB_MEMORY                    0x00000200UL
+#define PSP_JOB_LIMIT_JOB_READ_BYTES                0x00010000UL
+#define PSP_JOB_LIMIT_JOB_WRITE_BYTES               0x00020000UL
+#define PSP_JOB_LIMIT_RATE_CONTROL                  0x00040000UL
+#define PSP_JOB_NOTIFICATION_LIMIT_VALID_FLAGS      0x00070204UL
+
+#define PSP_JOB_TOLERANCE_LOW                       1UL
+#define PSP_JOB_TOLERANCE_HIGH                      3UL
+#define PSP_JOB_TOLERANCE_INTERVAL_SHORT            1UL
+#define PSP_JOB_TOLERANCE_INTERVAL_LONG             3UL
+
+typedef struct _PSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION
+{
+    ULONGLONG IoReadBytesLimit;
+    ULONGLONG IoWriteBytesLimit;
+    LARGE_INTEGER PerJobUserTimeLimit;
+    ULONGLONG JobMemoryLimit;
+    ULONG RateControlTolerance;
+    ULONG RateControlToleranceInterval;
+    ULONG LimitFlags;
+} PSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION, *PPSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION;
+
+C_ASSERT(sizeof(PSP_JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION) == 48);
+
+typedef struct _PSP_JOBOBJECT_LIMIT_VIOLATION_INFORMATION
+{
+    ULONG LimitFlags;
+    ULONG ViolationLimitFlags;
+    ULONGLONG IoReadBytes;
+    ULONGLONG IoReadBytesLimit;
+    ULONGLONG IoWriteBytes;
+    ULONGLONG IoWriteBytesLimit;
+    LARGE_INTEGER PerJobUserTime;
+    LARGE_INTEGER PerJobUserTimeLimit;
+    ULONGLONG JobMemory;
+    ULONGLONG JobMemoryLimit;
+    ULONG RateControlTolerance;
+    ULONG RateControlToleranceLimit;
+} PSP_JOBOBJECT_LIMIT_VIOLATION_INFORMATION, *PPSP_JOBOBJECT_LIMIT_VIOLATION_INFORMATION;
+
+C_ASSERT(sizeof(PSP_JOBOBJECT_LIMIT_VIOLATION_INFORMATION) == 80);
+
+typedef struct _JOB_NOTIFICATION_INFORMATION
+{
+    ULONGLONG IoReadBytesLimit;
+    ULONGLONG IoWriteBytesLimit;
+    LARGE_INTEGER PerJobUserTimeLimit;
+    ULONGLONG JobMemoryLimit;
+    ULONG RateControlTolerance;
+    ULONG RateControlToleranceInterval;
+    ULONG LimitFlags;
+} JOB_NOTIFICATION_INFORMATION, *PJOB_NOTIFICATION_INFORMATION;
+
 NTSTATUS
 NTAPI
 PspAddProcessToJobLimits(
