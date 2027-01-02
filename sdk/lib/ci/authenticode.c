@@ -428,8 +428,17 @@ CiVerifySignerWithRoots(CI_SIGNED_DATA *Signed, uint64_t Time, int Timestamp,
             mbedtls_x509_crt_parse_der(&Roots, CiMicrosoftRoot2011, sizeof(CiMicrosoftRoot2011)))
             goto Exit;
     }
-    if (mbedtls_x509_crt_check_key_usage(&Chain, MBEDTLS_X509_KU_DIGITAL_SIGNATURE) || !mbedtls_x509_crt_has_ext_type(&Chain, MBEDTLS_X509_EXT_EXTENDED_KEY_USAGE) || mbedtls_x509_crt_check_extended_key_usage(&Chain, Eku, strlen(Eku)))
+    if (mbedtls_x509_crt_check_key_usage(&Chain, MBEDTLS_X509_KU_DIGITAL_SIGNATURE))
         goto Exit;
+    if (mbedtls_x509_crt_has_ext_type(&Chain, MBEDTLS_X509_EXT_EXTENDED_KEY_USAGE))
+    {
+        if (mbedtls_x509_crt_check_extended_key_usage(&Chain, Eku, strlen(Eku)))
+            goto Exit;
+    }
+    else if (CustomRoots == NULL)
+    {
+        goto Exit;
+    }
     if (CustomRoots == NULL && !Timestamp && !CiMicrosoftPublisher(&Chain))
         goto Exit;
     if (mbedtls_x509_crt_verify_with_profile(&Chain, &Roots, NULL, &Profile, NULL, &Flags, CiCheckCertificateTime, &Time))
